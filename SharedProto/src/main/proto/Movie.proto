@@ -511,6 +511,7 @@ message CancelBookingResponse {
 
 service PaymentService {
   rpc InitiatePayment(InitiatePaymentRequest) returns (PaymentResponse);
+  rpc ProcessPayment(ProcessPaymentRequest) returns (PaymentResponse);
   rpc VerifyPayment(VerifyPaymentRequest) returns (PaymentResponse);
   rpc ProcessRefund(ProcessRefundRequest) returns (RefundResponse);
   rpc GetPaymentStatus(GetPaymentStatusRequest) returns (PaymentResponse);
@@ -522,6 +523,11 @@ message InitiatePaymentRequest {
   string payment_method = 3; // CREDIT_CARD, DEBIT_CARD, UPI, WALLET, NET_BANKING
   string user_id = 4;
   PaymentDetails payment_details = 5;
+}
+
+message ProcessPaymentRequest {
+  string payment_id = 1;
+  PaymentDetails payment_details = 2;
 }
 
 message PaymentDetails {
