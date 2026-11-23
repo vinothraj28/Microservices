@@ -63,9 +63,8 @@ public class SeatLockServiceImpl implements SeatLockService {
             throw new SeatLockException("One or more seats are already locked");
         }
 
-        seatLockRepository.findByShowIdAndUserId(showId, userId)
-                .filter(SeatLock::isActive)
-                .ifPresent(existingLock -> {
+        seatLockRepository.findActiveLocksForUser(showId, userId, now)
+                .forEach(existingLock -> {
                     existingLock.setStatus("RELEASED");
                     seatLockRepository.save(existingLock);
                 });

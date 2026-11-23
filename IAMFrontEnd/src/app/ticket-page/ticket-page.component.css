@@ -1,0 +1,159 @@
+:host {
+  display: block;
+}
+
+.tickets-page {
+  max-width: 60rem;
+  margin: 2rem auto;
+  padding: 0 1rem 2rem;
+  color: var(--color-text);
+}
+
+.tickets-header,
+.ticket-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.eyebrow {
+  color: var(--color-primary-hover);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0.3rem 0;
+  font-size: 2rem;
+}
+
+.booking-reference,
+dt {
+  color: #b9c6d3;
+}
+
+.booking-reference,
+dd {
+  overflow-wrap: anywhere;
+}
+
+.ticket-list {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.ticket-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  border: 1px solid #536274;
+  border-radius: 0.75rem;
+  background: var(--color-bg-secondary);
+}
+
+.ticket-details {
+  min-width: 0;
+}
+
+.ticket-title h2 {
+  overflow-wrap: anywhere;
+  font-size: 1.2rem;
+}
+
+.status {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid #536274;
+  border-radius: 1rem;
+  color: #b9e8fb;
+}
+
+dl {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+dl div {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+dd {
+  margin: 0;
+}
+
+.qr {
+  width: 10rem;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #182637;
+  text-align: center;
+}
+
+.qr img {
+  display: block;
+  width: 100%;
+}
+
+button {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-primary);
+  border-radius: 0.4rem;
+  font-weight: 700;
+}
+
+.primary-button {
+  background: var(--color-primary);
+  color: #07111f;
+}
+
+.secondary-button {
+  margin-top: 0.75rem;
+  color: var(--color-text);
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.message {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid #536274;
+  border-radius: 0.5rem;
+}
+
+.error {
+  border-color: #ef8585;
+  color: #ffbaba;
+}
+
+.dashboard-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 40rem) {
+  .tickets-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ticket-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qr {
+    width: 9rem;
+  }
+}

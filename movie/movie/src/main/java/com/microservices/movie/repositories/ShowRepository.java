@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -40,6 +41,10 @@ public interface ShowRepository extends JpaRepository<Show, UUID>, JpaSpecificat
     List<Show> findByScreen_Theater_IdOrderByShowDateTimeAsc(UUID theaterId);
     List<Show> findByTheaterId(UUID theaterId);
     Page<Show> findByShowDateTimeGreaterThanEqual(LocalDateTime showDateTime, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"movie", "screen", "screen.theater", "bookings"})
+    @Query("SELECT s FROM Show s WHERE s.id = :showId")
+    Optional<Show> findDetailedById(@Param("showId") UUID showId);
 
     @Override
     @EntityGraph(attributePaths = {"movie", "screen", "screen.theater"})

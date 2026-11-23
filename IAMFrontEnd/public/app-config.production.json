@@ -52,7 +52,17 @@
     "getAllUrl": "https://gateway-backend.ashymoss-45094750.westus2.azurecontainerapps.io/api/v1/shows"
   },
   "booking": {
-    "createUrl": "https://gateway-backend.ashymoss-45094750.westus2.azurecontainerapps.io/api/v1/bookings"
+    "createUrl": "https://gateway-backend.ashymoss-45094750.westus2.azurecontainerapps.io/api/v1/bookings",
+    "confirmUrl": "https://gateway-backend.ashymoss-45094750.westus2.azurecontainerapps.io/api/v1/bookings/confirm"
+  },
+  "payment": {
+    "initiateUrl": "https://gateway-backend.ashymoss-45094750.westus2.azurecontainerapps.io/api/v1/payments",
+    "processUrl": "https://gateway-backend.ashymoss-45094750.westus2.azurecontainerapps.io/api/v1/payments/process",
+    "statusUrl": "https://gateway-backend.ashymoss-45094750.westus2.azurecontainerapps.io/api/v1/payments"
+  },
+  "ticket": {
+    "generateUrl": "https://gateway-backend.ashymoss-45094750.westus2.azurecontainerapps.io/api/v1/tickets/generate",
+    "byBookingUrl": "https://gateway-backend.ashymoss-45094750.westus2.azurecontainerapps.io/api/v1/tickets/booking"
   },
   "search": {
     "searchShowsUrl": "https://gateway-backend.ashymoss-45094750.westus2.azurecontainerapps.io/api/v1/search/shows",

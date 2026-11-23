@@ -46,6 +46,23 @@ public class PaymentGRPCService {
         }
     }
 
+    public PaymentResponseDTO processPayment(ProcessPaymentRequestDTO request) {
+        log.info("Gateway gRPC: Processing payment {}", request.paymentId());
+
+        try {
+            ProcessPaymentRequest grpcRequest = ProcessPaymentRequest.newBuilder()
+                    .setPaymentId(request.paymentId())
+                    .setPaymentDetails(mapToGrpcPaymentDetails(request.paymentDetails()))
+                    .build();
+
+            PaymentResponse grpcResponse = paymentServiceStub.processPayment(grpcRequest);
+            return mapToPaymentResponseDTO(grpcResponse);
+        } catch (StatusRuntimeException e) {
+            log.error("gRPC error processing payment: {}", e.getStatus(), e);
+            throw new RuntimeException("Failed to process payment: " + e.getStatus().getDescription());
+        }
+    }
+
     public PaymentResponseDTO verifyPayment(VerifyPaymentRequestDTO request) {
         log.info("Gateway gRPC: Verifying payment {} with transaction {}", 
                 request.paymentId(), request.transactionId());
@@ -122,6 +139,32 @@ public class PaymentGRPCService {
                 response.getMessage(),
                 convertTimestampToLocalDateTime(response.getRefundDate())
         );
+    }
+
+    private PaymentDetails mapToGrpcPaymentDetails(PaymentDetailsDTO details) {
+        PaymentDetails.Builder builder = PaymentDetails.newBuilder();
+        if (details.cardNumber() != null) {
+            builder.setCardNumber(details.cardNumber());
+        }
+        if (details.cardHolderName() != null) {
+            builder.setCardHolderName(details.cardHolderName());
+        }
+        if (details.expiryMonth() != null) {
+            builder.setExpiryMonth(details.expiryMonth());
+        }
+        if (details.expiryYear() != null) {
+            builder.setExpiryYear(details.expiryYear());
+        }
+        if (details.cvv() != null) {
+            builder.setCvv(details.cvv());
+        }
+        if (details.upiId() != null) {
+            builder.setUpiId(details.upiId());
+        }
+        if (details.walletType() != null) {
+            builder.setWalletType(details.walletType());
+        }
+        return builder.build();
     }
 
     private LocalDateTime convertTimestampToLocalDateTime(Timestamp timestamp) {

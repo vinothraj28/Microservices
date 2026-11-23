@@ -1,6 +1,7 @@
 package com.microservices.gateway.controllers;
 
 import com.microservices.gateway.DTOS.payment.*;
+import com.microservices.gateway.filters.JWTFilter.GatewayPrincipal;
 import com.microservices.gateway.services.gRPCServices.PaymentGRPCService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -14,7 +15,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
@@ -24,6 +27,7 @@ import reactor.core.scheduler.Schedulers;
  * 
  * Endpoints:
  * - POST   /api/v1/payments                 - Initiate payment
+ * - POST   /api/v1/payments/process         - Process payment
  * - POST   /api/v1/payments/verify          - Verify payment status
  * - POST   /api/v1/payments/refund          - Process refund
  * - GET    /api/v1/payments/{paymentId}     - Get payment status
@@ -45,7 +49,7 @@ public class PaymentController {
     private final PaymentGRPCService paymentGRPCService;
 
     @Operation(summary = "Initiate payment", 
-               description = "Initiates a payment transaction for a booking")
+               description = "Forwards the authenticated user ID for payment initiation. The request userId is ignored; booking ownership is not verified.")
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "201",
@@ -59,17 +63,54 @@ public class PaymentController {
     })
     @PostMapping
     public Mono<ResponseEntity<PaymentResponseDTO>> initiatePayment(
-            @Valid @RequestBody InitiatePaymentRequestDTO request) {
-        
-        log.info("REST: Received request to initiate payment for booking {} with method {}", 
-                request.bookingId(), request.paymentMethod());
+            @Valid @RequestBody InitiatePaymentRequestDTO request,
+            Authentication authentication) {
 
-        return Mono.fromCallable(() -> paymentGRPCService.initiatePayment(request))
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof GatewayPrincipal principal)
+                || principal.userId() == null) {
+            log.warn("Cannot initiate payment without an authenticated user identity");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated user identity required");
+        }
+
+        InitiatePaymentRequestDTO authenticatedRequest = new InitiatePaymentRequestDTO(
+                request.bookingId(), request.amount(), request.paymentMethod(), principal.userId().toString());
+
+        log.info("REST: Received request to initiate payment for booking {} with method {}", 
+                authenticatedRequest.bookingId(), authenticatedRequest.paymentMethod());
+
+        return Mono.fromCallable(() -> paymentGRPCService.initiatePayment(authenticatedRequest))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response))
                 .doOnSuccess(response -> log.info("REST: Payment initiated successfully: {}", 
                         response.getBody().paymentId()))
                 .doOnError(error -> log.error("REST: Error initiating payment", error));
+    }
+
+    @Operation(summary = "Process payment",
+               description = "Processes an initiated payment transaction")
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Payment processed successfully",
+                    content = @Content(schema = @Schema(implementation = PaymentResponseDTO.class))
+            ),
+            @ApiResponse(responseCode = "400", description = "Invalid request"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token"),
+            @ApiResponse(responseCode = "404", description = "Payment not found"),
+            @ApiResponse(responseCode = "409", description = "Payment cannot be processed in current state")
+    })
+    @PostMapping("/process")
+    public Mono<ResponseEntity<PaymentResponseDTO>> processPayment(
+            @Valid @RequestBody ProcessPaymentRequestDTO request) {
+
+        log.info("REST: Received request to process payment {}", request.paymentId());
+
+        return Mono.fromCallable(() -> paymentGRPCService.processPayment(request))
+                .subscribeOn(Schedulers.boundedElastic())
+                .map(ResponseEntity::ok)
+                .doOnSuccess(response -> log.info("REST: Payment processed successfully: {}", request.paymentId()))
+                .doOnError(error -> log.error("REST: Error processing payment", error));
     }
 
     @Operation(summary = "Verify payment", 

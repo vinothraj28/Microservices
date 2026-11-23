@@ -83,6 +83,21 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'tickets',
+    canActivate: [authenticatedGuard],
+    loadComponent: () =>
+      import('./base/base.component').then((component) => component.BaseComponent),
+    children: [
+      {
+        path: ':bookingId',
+        loadComponent: () =>
+          import('./ticket-page/ticket-page.component').then(
+            (component) => component.TicketPageComponent,
+          ),
+      },
+    ],
+  },
+  {
     path: 'base',
     canActivate: [authenticatedGuard],
     loadComponent: () =>
@@ -255,6 +270,27 @@ export const routes: Routes = [
       {
         path: 'booking/confirm',
         redirectTo: 'booking',
+      },
+      {
+        path: 'payment',
+        loadComponent: () =>
+          import('./payment/payment.component').then(
+            (component) => component.PaymentComponent,
+          ),
+      },
+      {
+        path: 'booking/success/:bookingId',
+        loadComponent: () =>
+          import('./payment/payment-success.component').then(
+            (component) => component.PaymentSuccessComponent,
+          ),
+      },
+      {
+        path: 'booking/failure',
+        loadComponent: () =>
+          import('./payment/payment-failure.component').then(
+            (component) => component.PaymentFailureComponent,
+          ),
       },
     ],
   },

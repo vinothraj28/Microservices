@@ -1,5 +1,7 @@
 package com.microservices.movie.services.grpcServices;
 
+import com.microservices.movie.exceptions.ResourceNotFoundException;
+import com.microservices.movie.exceptions.SeatLockException;
 import com.microservices.movie.grpc.*;
 import com.microservices.movie.models.entities.SeatLock;
 import com.microservices.movie.models.enums.SeatStatus;
@@ -11,7 +13,6 @@ import lombok.extern.slf4j.Slf4j;
 import net.devh.boot.grpc.server.service.GrpcService;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
@@ -35,10 +36,8 @@ public class SeatGrpcService extends SeatServiceGrpc.SeatServiceImplBase {
 
     private final SeatLockService seatLockService;
     private static final DateTimeFormatter ISO_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
-    private static final int LOCK_TIMEOUT_MINUTES = 5;
 
     @Override
-    @Transactional
     public void lockSeats(LockSeatsRequest request, StreamObserver<LockSeatsResponse> responseObserver) {
         log.info("gRPC: Locking {} seats for user {} on show {}", 
                 request.getSeatIdsList().size(), request.getUserId(), request.getShowId());
@@ -52,14 +51,12 @@ public class SeatGrpcService extends SeatServiceGrpc.SeatServiceImplBase {
 
             SeatLock seatLock = seatLockService.lockSeats(showId, userId, seatIds);
 
-            LocalDateTime lockedUntil = LocalDateTime.now().plusMinutes(LOCK_TIMEOUT_MINUTES);
-            
             LockSeatsResponse response = LockSeatsResponse.newBuilder()
                     .setSuccess(true)
                     .setLockId(seatLock.getId().toString())
-                    .setLockedUntil(lockedUntil.format(ISO_FORMATTER))
+                    .setLockedUntil(seatLock.getLockExpiry().format(ISO_FORMATTER))
                     .addAllLockedSeatIds(request.getSeatIdsList())
-                    .setMessage("Seats locked successfully for 5 minutes")
+                    .setMessage("Seats locked successfully")
                     .build();
 
             responseObserver.onNext(response);
@@ -70,10 +67,20 @@ public class SeatGrpcService extends SeatServiceGrpc.SeatServiceImplBase {
             responseObserver.onError(Status.INVALID_ARGUMENT
                     .withDescription("Invalid UUID format")
                     .asException());
+        } catch (ResourceNotFoundException e) {
+            log.warn("Seat lock resource not found: {}", e.getMessage());
+            responseObserver.onError(Status.NOT_FOUND
+                    .withDescription(e.getMessage())
+                    .asException());
+        } catch (SeatLockException e) {
+            log.warn("Seat lock precondition failed: {}", e.getMessage());
+            responseObserver.onError(Status.FAILED_PRECONDITION
+                    .withDescription(e.getMessage())
+                    .asException());
         } catch (Exception e) {
             log.error("Error locking seats", e);
             responseObserver.onError(Status.INTERNAL
-                    .withDescription(e.getMessage())
+                    .withDescription("Unable to lock seats")
                     .asException());
         }
     }

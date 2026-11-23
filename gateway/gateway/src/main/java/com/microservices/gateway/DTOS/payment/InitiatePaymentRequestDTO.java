@@ -1,5 +1,6 @@
 package com.microservices.gateway.DTOS.payment;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 
 /**
@@ -8,7 +9,7 @@ import jakarta.validation.constraints.*;
  * @param bookingId UUID of the booking
  * @param amount Amount to be paid
  * @param paymentMethod Payment method (CREDIT_CARD, DEBIT_CARD, UPI, WALLET, NET_BANKING)
- * @param userId UUID of the user
+ * @param userId legacy request field, ignored by the controller
  */
 public record InitiatePaymentRequestDTO(
         @NotBlank(message = "Booking ID is required")
@@ -23,7 +24,7 @@ public record InitiatePaymentRequestDTO(
                  message = "Invalid payment method")
         String paymentMethod,
 
-        @NotBlank(message = "User ID is required")
+        @Schema(description = "Legacy request field; ignored in favor of the authenticated user ID", deprecated = true)
         String userId
 ) {
 }

@@ -6,12 +6,11 @@ import { ShowResponse } from '../show/show.models';
 import { SeatInfo } from '../show/show.models';
 
 export interface CreateBookingRequest {
-  userId: string;
   showId: string;
   seatIds: string[];
   email: string;
   phone?: string;
-  lockId: string | undefined;
+  lockId: string;
 }
 
 export interface CreateBookingResponse {
@@ -33,7 +32,6 @@ export interface CreateBookingResponse {
 export interface LockSeatRequest {
   showId: string;
   seatIds: string[];
-  userId: string;
 }
 
 export interface LockSeatResponse {
@@ -62,6 +60,12 @@ export class BookingService {
     return this.http.post<CreateBookingResponse>(
       this.appConfig.booking.createUrl,
       request,
+    );
+  }
+
+  getBooking(bookingId: string): Observable<CreateBookingResponse> {
+    return this.http.get<CreateBookingResponse>(
+      `${this.appConfig.booking.createUrl}/${encodeURIComponent(bookingId)}`,
     );
   }
 }

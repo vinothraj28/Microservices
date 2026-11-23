@@ -1,0 +1,240 @@
+@if (paymentState.booking(); as booking) {
+  <main class="payment-card">
+    <header class="payment-header">
+      <div>
+        <p class="eyebrow">Secure checkout</p>
+        <h2>Payment</h2>
+      </div>
+      <strong>{{ booking.amount | currency:'INR' }}</strong>
+    </header>
+
+    <p class="booking-reference">Booking reference: {{ booking.bookingId }}</p>
+
+    <form [formGroup]="paymentForm" (ngSubmit)="submit()" novalidate>
+      @if (!booking.paymentId) {
+        <label class="field">
+          <span>Payment method</span>
+          <select formControlName="paymentMethod" aria-label="Payment method">
+            <option value="UPI">UPI</option>
+            <option value="CREDIT_CARD">Credit card</option>
+            <option value="DEBIT_CARD">Debit card</option>
+            <option value="WALLET">Wallet</option>
+            <option value="NET_BANKING">Net banking</option>
+          </select>
+        </label>
+      } @else {
+        <p class="saved-payment">
+          Payment <strong>{{ booking.paymentId }}</strong>
+          @if (booking.paymentMethod; as method) {
+            <span>using {{ method }}</span>
+          }
+        </p>
+      }
+
+      @if (!booking.paymentId || retryMode()) {
+        @switch (paymentForm.controls.paymentMethod.value) {
+          @case ('CREDIT_CARD') {
+            <fieldset>
+              <legend>Credit card details</legend>
+              <label class="field">
+                <span>Card number</span>
+                <input
+                  type="text"
+                  formControlName="cardNumber"
+                  inputmode="numeric"
+                  autocomplete="cc-number"
+                  maxlength="19"
+                  placeholder="1234567890123456"
+                />
+                @if (
+                  paymentForm.controls.cardNumber.touched &&
+                  paymentForm.controls.cardNumber.invalid
+                ) {
+                  <small class="validation">Enter a valid 13 to 19 digit card number.</small>
+                }
+              </label>
+
+              <label class="field">
+                <span>Name on card</span>
+                <input
+                  type="text"
+                  formControlName="cardHolderName"
+                  autocomplete="cc-name"
+                />
+                @if (
+                  paymentForm.controls.cardHolderName.touched &&
+                  paymentForm.controls.cardHolderName.invalid
+                ) {
+                  <small class="validation">Card holder name is required.</small>
+                }
+              </label>
+
+              <div class="field-row">
+                <label class="field">
+                  <span>Expiry month</span>
+                  <input
+                    type="text"
+                    formControlName="expiryMonth"
+                    inputmode="numeric"
+                    autocomplete="cc-exp-month"
+                    maxlength="2"
+                    placeholder="MM"
+                  />
+                </label>
+                <label class="field">
+                  <span>Expiry year</span>
+                  <input
+                    type="text"
+                    formControlName="expiryYear"
+                    inputmode="numeric"
+                    autocomplete="cc-exp-year"
+                    maxlength="4"
+                    placeholder="YYYY"
+                  />
+                </label>
+                <label class="field">
+                  <span>CVV</span>
+                  <input
+                    type="password"
+                    formControlName="cvv"
+                    inputmode="numeric"
+                    autocomplete="cc-csc"
+                    maxlength="4"
+                  />
+                </label>
+              </div>
+            </fieldset>
+          }
+          @case ('DEBIT_CARD') {
+            <fieldset>
+              <legend>Debit card details</legend>
+              <label class="field">
+                <span>Card number</span>
+                <input
+                  type="text"
+                  formControlName="cardNumber"
+                  inputmode="numeric"
+                  autocomplete="cc-number"
+                  maxlength="19"
+                  placeholder="1234567890123456"
+                />
+              </label>
+              <label class="field">
+                <span>Name on card</span>
+                <input
+                  type="text"
+                  formControlName="cardHolderName"
+                  autocomplete="cc-name"
+                />
+              </label>
+              <div class="field-row">
+                <label class="field">
+                  <span>Expiry month</span>
+                  <input
+                    type="text"
+                    formControlName="expiryMonth"
+                    inputmode="numeric"
+                    autocomplete="cc-exp-month"
+                    maxlength="2"
+                    placeholder="MM"
+                  />
+                </label>
+                <label class="field">
+                  <span>Expiry year</span>
+                  <input
+                    type="text"
+                    formControlName="expiryYear"
+                    inputmode="numeric"
+                    autocomplete="cc-exp-year"
+                    maxlength="4"
+                    placeholder="YYYY"
+                  />
+                </label>
+                <label class="field">
+                  <span>CVV</span>
+                  <input
+                    type="password"
+                    formControlName="cvv"
+                    inputmode="numeric"
+                    autocomplete="cc-csc"
+                    maxlength="4"
+                  />
+                </label>
+              </div>
+              @if (paymentForm.controls.cardNumber.touched && paymentForm.invalid) {
+                <small class="validation">Enter valid card details.</small>
+              }
+            </fieldset>
+          }
+          @case ('UPI') {
+            <label class="field">
+              <span>UPI ID</span>
+              <input
+                type="text"
+                formControlName="upiId"
+                autocomplete="off"
+                placeholder="name@bank"
+              />
+              @if (
+                paymentForm.controls.upiId.touched &&
+                paymentForm.controls.upiId.invalid
+              ) {
+                <small class="validation">Enter a valid UPI ID.</small>
+              }
+            </label>
+          }
+          @case ('WALLET') {
+            <label class="field">
+              <span>Wallet</span>
+              <select formControlName="walletType" aria-label="Wallet provider">
+                <option value="">Select a wallet</option>
+                <option value="PAYTM">Paytm</option>
+                <option value="PHONEPE">PhonePe</option>
+                <option value="GOOGLE_PAY">Google Pay</option>
+                <option value="AMAZON_PAY">Amazon Pay</option>
+              </select>
+              @if (
+                paymentForm.controls.walletType.touched &&
+                paymentForm.controls.walletType.invalid
+              ) {
+                <small class="validation">Select a wallet.</small>
+              }
+            </label>
+          }
+          @case ('NET_BANKING') {
+            <section class="method-placeholder" aria-label="Net banking information">
+              <strong>Net banking</strong>
+              <p>No additional details are required for this payment step.</p>
+            </section>
+          }
+        }
+      }
+
+      @if (notice()) {
+        <p class="alert" role="status">{{ notice() }}</p>
+      }
+      @if (error()) {
+        <p class="alert alert--error" role="alert">{{ error() }}</p>
+      }
+      @if (bookingConfirmed()) {
+        <a [routerLink]="['/tickets', booking.bookingId]" [queryParams]="{ generationFailed: '1' }">
+          Open tickets
+        </a>
+      }
+
+      @if (!bookingConfirmed()) {
+        <button type="submit" [disabled]="loading()">
+          @if (loading()) {
+            Processing payment...
+          } @else if (booking.paymentId && !retryMode()) {
+            Check status
+          } @else if (retryMode()) {
+            Retry payment
+          } @else {
+            Pay {{ booking.amount | currency:'INR' }}
+          }
+        </button>
+      }
+    </form>
+  </main>
+}

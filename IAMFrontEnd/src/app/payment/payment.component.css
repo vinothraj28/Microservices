@@ -1,0 +1,165 @@
+:host {
+  display: block;
+}
+
+.payment-card {
+  width: min(34rem, calc(100% - 2rem));
+  max-width: 34rem;
+  margin: 2rem auto;
+  padding: 2rem;
+  border: 1px solid #536274;
+  border-radius: 0.75rem;
+  background: var(--color-bg-secondary);
+  color: var(--color-text);
+}
+
+.payment-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.payment-header h2,
+.payment-header p {
+  margin: 0;
+}
+
+.eyebrow {
+  margin-bottom: 0.25rem;
+  color: #7fb6d5;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.booking-reference,
+.saved-payment,
+.method-placeholder {
+  overflow-wrap: anywhere;
+  color: #b9c6d3;
+}
+
+form,
+fieldset,
+.field {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+form {
+  gap: 1rem;
+}
+
+fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid #536274;
+  border-radius: 0.5rem;
+}
+
+.field span {
+  font-weight: 600;
+}
+
+.field-row {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+input,
+select,
+button {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid #6a7b8e;
+  border-radius: 0.4rem;
+}
+
+input,
+select {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text);
+}
+
+select option {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text);
+}
+
+input::placeholder {
+  color: #a9b8cb;
+  opacity: 1;
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+button {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #07111f;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.method-placeholder,
+.alert {
+  padding: 0.75rem;
+  border: 1px solid #96b8cc;
+  border-radius: 0.4rem;
+}
+
+.method-placeholder p {
+  margin-bottom: 0;
+}
+
+.alert--error,
+.validation {
+  color: #ffbaba;
+}
+
+.alert--error {
+  border-color: #ef8585;
+}
+
+.validation {
+  font-size: 0.8rem;
+}
+
+@media (max-width: 36rem) {
+  .payment-card {
+    margin: 1rem;
+    padding: 1.25rem;
+  }
+
+  .payment-header,
+  .field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .payment-header {
+    display: grid;
+  }
+}

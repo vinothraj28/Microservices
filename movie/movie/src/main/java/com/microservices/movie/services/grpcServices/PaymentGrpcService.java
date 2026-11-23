@@ -20,7 +20,7 @@ import java.util.UUID;
 
 /**
  * gRPC service implementation for Payment operations
- * Handles InitiatePayment, VerifyPayment, ProcessRefund, and GetPaymentStatus RPC calls
+ * Handles InitiatePayment, ProcessPayment, VerifyPayment, ProcessRefund, and GetPaymentStatus RPC calls
  */
 @Slf4j
 @GrpcService
@@ -51,6 +51,36 @@ public class PaymentGrpcService extends PaymentServiceGrpc.PaymentServiceImplBas
                     .asException());
         } catch (Exception e) {
             log.error("Error initiating payment", e);
+            responseObserver.onError(Status.INTERNAL
+                    .withDescription(e.getMessage())
+                    .asException());
+        }
+    }
+
+
+
+    @Override
+    @Transactional
+    public void processPayment(ProcessPaymentRequest request, StreamObserver<PaymentResponse> responseObserver) {
+        log.info("gRPC: Processing payment {}", request.getPaymentId());
+
+        try {
+            if (!request.hasPaymentDetails()) {
+                throw new IllegalArgumentException("Payment details are required");
+            }
+            UUID paymentId = UUID.fromString(request.getPaymentId());
+            Payment payment = paymentService.processPayment(paymentId);
+
+            PaymentResponse response = mapPaymentToResponse(payment);
+            responseObserver.onNext(response);
+            responseObserver.onCompleted();
+        } catch (IllegalArgumentException e) {
+            log.error("Invalid argument in ProcessPayment request", e);
+            responseObserver.onError(Status.INVALID_ARGUMENT
+                    .withDescription(e.getMessage())
+                    .asException());
+        } catch (Exception e) {
+            log.error("Error processing payment", e);
             responseObserver.onError(Status.INTERNAL
                     .withDescription(e.getMessage())
                     .asException());

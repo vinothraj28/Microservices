@@ -1,0 +1,5 @@
+movie:
+  scheduler:
+    dev:
+      interval-ms: 300000        # 5 minutes
+      initial-delay-ms: 60000    # 1 minute initial delay

@@ -58,6 +58,7 @@ public class ShowGrpcService extends ShowServiceGrpc.ShowServiceImplBase {
      * @param request CreateShowRequest containing show details
      * @param responseObserver StreamObserver to send response
      */
+    @Transactional
     @Override
     public void createShow(CreateShowRequest request, StreamObserver<ShowResponse> responseObserver) {
         log.info("gRPC: Creating show for movie {} on screen {} at {} on theater {}",
@@ -69,7 +70,9 @@ public class ShowGrpcService extends ShowServiceGrpc.ShowServiceImplBase {
             Show show = showMapper.toShow(request);
 
             Show createdShow = showService.createShow(show);
+            log.info("gRPC: Show created successfully with ID: {}", createdShow.getId());
 
+            log.info("gRPC: Mapping created show to ShowResponse {}", createdShow.toString());
             ShowResponse response = showMapper.toShowResponse(createdShow, movieMapper, screenMapper);
 
             responseObserver.onNext(response);
@@ -420,7 +423,7 @@ public class ShowGrpcService extends ShowServiceGrpc.ShowServiceImplBase {
         log.info("gRPC: Listing shows with pagination - page: {}, size: {}", request.getPage(), request.getSize());
 
         try {
-            int page = request.getPage() >= 0 ? request.getPage() : 1;
+            int page = request.getPage() >= 0 ? request.getPage() : 0;
             int size = request.getSize() > 0 ? request.getSize() : 10;
 
             var showsPage = showService.listShows(page, size);

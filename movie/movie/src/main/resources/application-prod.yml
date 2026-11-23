@@ -1,0 +1,6 @@
+movie:
+  scheduler:
+    prod:
+      lock-expiry-ms: 300000       # 5 minutes
+      booking-expiry-ms: 300000    # 5 minutes
+      initial-delay-ms: 120000     # 2 minutes initial delay

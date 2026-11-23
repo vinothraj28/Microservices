@@ -52,6 +52,16 @@ export interface AppConfig {
   };
   booking: {
     createUrl: string;
+    confirmUrl: string;
+  };
+  payment: {
+    initiateUrl: string;
+    processUrl: string;
+    statusUrl: string;
+  };
+  ticket: {
+    generateUrl: string;
+    byBookingUrl: string;
   };
   search: {
     searchShowsUrl: string;

@@ -50,7 +50,7 @@ public class SeatGRPCService {
             );
         } catch (StatusRuntimeException e) {
             log.error("gRPC error locking seats: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to lock seats: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 

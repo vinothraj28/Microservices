@@ -1,6 +1,5 @@
 package com.microservices.movie.mappers;
 
-import com.google.protobuf.Timestamp;
 import com.microservices.movie.grpc.*;
 import com.microservices.movie.models.entities.Movie;
 import com.microservices.movie.models.entities.Screen;
@@ -9,10 +8,9 @@ import com.microservices.movie.models.enums.ShowType;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import java.util.UUID;
+import java.util.Collections;
 
-import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
 /**
@@ -63,17 +61,17 @@ public interface ShowMapper {
      * Includes nested movie and screen details
      * O(1) time complexity
      */
-    @Mapping(target = "showId", expression = "java(show.getId().toString())")
-    @Mapping(target = "movieId", expression = "java(show.getMovie().getId().toString())")
-    @Mapping(target = "screenId", expression = "java(show.getScreen().getId().toString())")
-    @Mapping(target = "theaterId", expression = "java(show.getTheaterId().toString())")
+    @Mapping(target = "showId", expression = "java(show.getId() != null ? show.getId().toString() : \"\")")
+    @Mapping(target = "movieId", expression = "java(extractMovieId(show))")
+    @Mapping(target = "screenId", expression = "java(extractScreenId(show))")
+    @Mapping(target = "theaterId", expression = "java(show.getTheaterId() != null ? show.getTheaterId().toString() : \"\")")
     @Mapping(target = "movie", expression = "java(mapMovieToProto(show.getMovie(), movieMapper))")
     @Mapping(target = "screen", expression = "java(mapScreenToProto(show.getScreen(), screenMapper))")
     @Mapping(target = "showDateTime", expression = "java(formatDateTime(show.getShowDateTime()))")
     @Mapping(target = "basePrice", expression = "java(show.getBasePrice())")
-    @Mapping(target = "showType", expression = "java(show.getShowType().name())")
+    @Mapping(target = "showType", expression = "java(show.getShowType() != null ? show.getShowType().name() : \"\")")
     @Mapping(target = "availableSeats", expression = "java(show.getAvailableSeatsCount())")
-    @Mapping(target = "theaterName", expression = "java(show.getScreen().getTheater().getName())")
+    @Mapping(target = "theaterName", expression = "java(extractTheaterName(show))")
     ShowResponse toShowResponse(Show show, MovieMapper movieMapper, ScreenMapper screenMapper);
 
     // Helper methods for complex mappings
@@ -124,25 +122,48 @@ public interface ShowMapper {
         return ShowType.valueOf(showTypeStr.toUpperCase());
     }
 
+    default String extractMovieId(Show show) {
+        if (show == null || show.getMovie() == null || show.getMovie().getId() == null) {
+            return "";
+        }
+        return show.getMovie().getId().toString();
+    }
+
+    default String extractScreenId(Show show) {
+        if (show == null || show.getScreen() == null || show.getScreen().getId() == null) {
+            return "";
+        }
+        return show.getScreen().getId().toString();
+    }
+
+    default String extractTheaterName(Show show) {
+        if (show == null || show.getScreen() == null || show.getScreen().getTheater() == null) {
+            return "";
+        }
+        String theaterName = show.getScreen().getTheater().getName();
+        return theaterName != null ? theaterName : "";
+    }
+
     default MovieResponse mapMovieToProto(Movie movie, MovieMapper movieMapper) {
         if (movie == null) {
             return MovieResponse.getDefaultInstance();
         }
-        return MovieResponse.newBuilder()
-                .setMovieId(movie.getId().toString())
-                .setTitle(movie.getTitle())
-                .setDescription(movie.getDescription() != null ? movie.getDescription() : "")
-                .setDurationMinutes(movie.getDurationMinutes())
-                .setGenre(movie.getGenre())
-                .setLanguage(movie.getLanguage())
-                .setReleaseDate(movie.getReleaseDate().toString())
-                .setPosterUrl(movie.getPosterUrl() != null ? movie.getPosterUrl() : "")
-                .setTrailerUrl(movie.getTrailerUrl() != null ? movie.getTrailerUrl() : "")
-                .setRating(movie.getRating())
-                .addAllCast(movie.getCast())
-                .addAllCrew(movie.getCrew())
-                .setImageId(movie.getImage() != null ? String.valueOf(movie.getImage().getId()) : "")
-                .build();
+        return movieMapper.toMovieResponse(movie);
+//        return MovieResponse.newBuilder()
+//                .setMovieId(movie.getId() != null ? movie.getId().toString() : "")
+//                .setTitle(movie.getTitle() != null ? movie.getTitle() : "")
+//                .setDescription(movie.getDescription() != null ? movie.getDescription() : "")
+//                .setDurationMinutes(movie.getDurationMinutes())
+//                .setGenre(movie.getGenre() != null ? movie.getGenre() : "")
+//                .setLanguage(movie.getLanguage() != null ? movie.getLanguage() : "")
+//                .setReleaseDate(movie.getReleaseDate() != null ? movie.getReleaseDate().toString() : "")
+//                .setPosterUrl(movie.getPosterUrl() != null ? movie.getPosterUrl() : "")
+//                .setTrailerUrl(movie.getTrailerUrl() != null ? movie.getTrailerUrl() : "")
+//                .setRating(movie.getRating())
+//                .addAllCast(movie.getCast() != null ? movie.getCast() : Collections.emptyList())
+//                .addAllCrew(movie.getCrew() != null ? movie.getCrew() : Collections.emptyList())
+//                .setImageId(movie.getImage() != null ? String.valueOf(movie.getImage().getId()) : "")
+//                .build();
     }
 
     default ScreenResponse mapScreenToProto(Screen screen, ScreenMapper screenMapper) {

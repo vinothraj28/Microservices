@@ -5,6 +5,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -20,12 +21,9 @@ import {
 } from '../core/services/booking/booking.service';
 import { AuthSessionService } from '../core/services/auth/auth-session.service';
 import { ToastService } from '../core/services/toast/toast.service';
+import { PaymentStateService } from '../core/services/payment/payment-state.service';
 
 type BookingForm = {
-  userId: FormControl<string>;
-  showId: FormControl<string>;
-  seatIds: FormControl<string[]>;
-  lockId: FormControl<string>;
   email: FormControl<string>;
   phone: FormControl<string>;
 };
@@ -43,30 +41,17 @@ export class BookingComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly authSession = inject(AuthSessionService);
   private readonly bookingService = inject(BookingService);
+  private readonly paymentState = inject(PaymentStateService);
   protected readonly bookingState = inject(BookingStateService);
 
   private readonly lockId = signal<string | undefined>(undefined);
 
   protected readonly isSubmitting = signal(false);
+  protected readonly isLocking = signal(false);
+  protected readonly bookingCreated = signal(false);
   protected readonly submitError = signal<string | null>(null);
 
   protected readonly bookingForm = new FormGroup<BookingForm>({
-    userId: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required],
-    }),
-    showId: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required],
-    }),
-    seatIds: new FormControl<string[]>([], {
-      nonNullable: true,
-      validators: [Validators.required, Validators.minLength(1)],
-    }),
-    lockId: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required],
-    }),
     email: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required, Validators.email],
@@ -84,19 +69,18 @@ export class BookingComponent implements OnInit {
       return;
     }
 
+    const claims = this.readClaims();
+    this.bookingForm.controls.email.setValue(String(claims['email'] ?? ''));
+    this.isLocking.set(true);
+
     this.bookingService
       .lockSeat({
         showId: this.bookingState.showId(),
         seatIds: this.bookingState.seatIds(),
-        userId: String(
-          this.readClaims()['userId'] ??
-            this.readClaims()['user_id'] ??
-            this.readClaims()['sub'] ??
-            '',
-        ),
       })
       .subscribe({
         next: (response) => {
+          this.isLocking.set(false);
           if (!response.success) {
             this.toastService.setToast(
               `Failed to lock seats: ${response.message}`,
@@ -107,29 +91,30 @@ export class BookingComponent implements OnInit {
               this.bookingState.showId(),
               'seats',
             ]);
-          } else {
-            this.lockId.set(response.lockId);
-            this.bookingForm.patchValue({
-              userId: String(
-                this.readClaims()['userId'] ??
-                  this.readClaims()['user_id'] ??
-                  this.readClaims()['sub'] ??
-                  '',
-              ),
-              showId: this.bookingState.showId(),
-              seatIds: this.bookingState.seatIds(),
-              email: String(this.readClaims()['email'] ?? ''),
-              lockId: this.lockId(),
-            });
-            this.toastService.setToast('Seats locked successfully!', 'success');
+            return;
           }
+
+          this.lockId.set(response.lockId);
+          this.toastService.setToast('Seats locked successfully!', 'success');
         },
-        error: (error) => {
+        error: (error: unknown) => {
+          this.isLocking.set(false);
           console.error('Failed to lock seats:', error);
-          this.toastService.setToast(
-            'Failed to lock seats. Please try again.',
-            'error',
-          );
+          let message = 'Could not confirm the seat lock. Please check availability before trying again.';
+          if (error instanceof HttpErrorResponse) {
+            switch (error.status) {
+              case 400:
+                message = 'The seat selection is invalid. Please select your seats again.';
+                break;
+              case 404:
+                message = 'The show was not found. Please select another show.';
+                break;
+              case 409:
+                message = 'The seat selection could not be locked. Please select your seats again.';
+                break;
+            }
+          }
+          this.toastService.setToast(message, 'error');
           this.router.navigate([
             '/base/show',
             this.bookingState.showId(),
@@ -137,41 +122,67 @@ export class BookingComponent implements OnInit {
           ]);
         },
       });
-
-    const claims = this.readClaims();
   }
 
   protected async submitForm(): Promise<void> {
+    if (this.isSubmitting() || this.isLocking() || this.bookingCreated()) {
+      return;
+    }
     if (this.bookingForm.invalid) {
-      console.log('Booking form is invalid:', this.bookingForm.value);
       this.bookingForm.markAllAsTouched();
       return;
     }
 
-    const { userId, showId, seatIds, email, phone } =
-      this.bookingForm.getRawValue();
+    const showId = this.bookingState.showId();
+    const seatIds = this.bookingState.seatIds();
+    const lockId = this.lockId();
+
+    if (!showId || seatIds.length === 0 || !lockId) {
+      this.submitError.set(
+        'Booking details are not ready. Please return to seat selection and try again.',
+      );
+      return;
+    }
+
+    const { email, phone } = this.bookingForm.getRawValue();
     const request: CreateBookingRequest = {
-      userId,
       showId,
       seatIds,
       email,
       ...(phone ? { phone } : {}),
-      lockId: this.lockId(),
+      lockId,
     };
 
     this.isSubmitting.set(true);
     this.submitError.set(null);
 
     try {
-      await firstValueFrom(this.bookingService.createBooking(request));
+      const booking = await firstValueFrom(this.bookingService.createBooking(request));
+      this.bookingCreated.set(true);
+      if (!booking.bookingId || booking.status !== 'PENDING' ||
+          !booking.userId || !Number.isFinite(booking.totalAmount) || booking.totalAmount <= 0) {
+        this.submitError.set(
+          'The booking was created, but its payment details are invalid. Contact support before trying again.',
+        );
+        return;
+      }
+      this.paymentState.start({
+        bookingId: booking.bookingId,
+        userId: booking.userId,
+        amount: booking.totalAmount,
+      });
       this.bookingState.clear();
-      this.toastService.setToast('Booking created successfully!', 'success');
-      this.router.navigate(['/base/dashboard']);
+      if (!await this.router.navigate(['/base/payment'])) {
+        this.submitError.set('Booking created, but the payment page could not be opened.');
+      }
     } catch (error) {
-      console.error('Failed to create booking:', error);
-      this.submitError.set('Failed to create booking. Please try again.');
+      console.error('Booking or payment navigation failed:', error);
+      const message = this.bookingCreated()
+        ? 'Booking created, but payment could not be opened. Contact support before trying again.'
+        : 'Failed to create booking. Please try again.';
+      this.submitError.set(message);
       this.toastService.setToast(
-        'Failed to create booking. Please try again.',
+        message,
         'error',
       );
     } finally {

@@ -15,11 +15,20 @@ import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
+import java.security.Principal;
 import java.util.List;
+import java.util.UUID;
 
 @Slf4j
 @Component
 public class JWTFilter implements WebFilter {
+
+    public record GatewayPrincipal(UUID userId, String email) implements Principal {
+        @Override
+        public String getName() {
+            return email;
+        }
+    }
 
     private final JWTService jwtService;
 
@@ -36,7 +45,6 @@ public class JWTFilter implements WebFilter {
         }
 
         String authHeader = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-        log.warn("Processing request for path: {} with Authorization header: {}", path, authHeader);
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             log.warn("Missing or invalid Authorization header for path: {}", path);
@@ -52,12 +60,13 @@ public class JWTFilter implements WebFilter {
                 return exchange.getResponse().setComplete();
             }
 
+            UUID userId = UUID.fromString(jwtService.extractUserId(token));
             String email = jwtService.extractEmail(token);
             List<String> roles = jwtService.extractRoles(token);
 
             Authentication auth =
                     new UsernamePasswordAuthenticationToken(
-                            email,
+                            new GatewayPrincipal(userId, email),
                             null,
                             roles.stream().map(SimpleGrantedAuthority::new
                             ).toList()

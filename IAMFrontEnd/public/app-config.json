@@ -52,10 +52,24 @@
     "getAllUrl": "http://localhost:8080/api/v1/shows"
   },
   "booking": {
-    "createUrl": "http://localhost:8080/api/v1/bookings"
+    "createUrl": "http://localhost:8080/api/v1/bookings",
+    "lockUrl": "http://localhost:8080/api/v1/bookings/lock",
+    "confirmUrl": "http://localhost:8080/api/v1/bookings/confirm"
+  },
+  "payment": {
+    "initiateUrl": "http://localhost:8080/api/v1/payments",
+    "processUrl": "http://localhost:8080/api/v1/payments/process",
+    "statusUrl": "http://localhost:8080/api/v1/payments"
+  },
+  "ticket": {
+    "generateUrl": "http://localhost:8080/api/v1/tickets/generate",
+    "byBookingUrl": "http://localhost:8080/api/v1/tickets/booking"
   },
   "search": {
     "searchShowsUrl": "http://localhost:8080/api/v1/search/shows",
     "searchSuggestionsUrl": "http://localhost:8080/api/v1/search/suggestions"
+  },
+  "seat": {
+      "lockUrl": "http://localhost:8080/api/v1/seats/lock"
   }
 }

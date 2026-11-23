@@ -73,4 +73,19 @@ public class Show extends AuditableEntity implements BaseEntity {
             .count();
         return totalSeats - bookedSeats;
     }
+
+    @Override
+    public String toString() {
+        return "Show{" +
+                "id=" + id +
+                ", movie=" + (movie != null ? movie.getId() : null) +
+                ", screen=" + (screen != null ? screen.getId() : null) +
+                ", theaterId=" + theaterId +
+                ", showDateTime=" + showDateTime +
+                ", basePrice=" + basePrice +
+                ", showType=" + showType +
+                ", bookings=" + bookings.size() +
+                ", tickets=" + tickets.size() +
+                '}';
+    }
 }

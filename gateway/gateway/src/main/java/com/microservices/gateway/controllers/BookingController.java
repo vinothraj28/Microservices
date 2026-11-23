@@ -1,6 +1,7 @@
 package com.microservices.gateway.controllers;
 
 import com.microservices.gateway.DTOS.booking.*;
+import com.microservices.gateway.filters.JWTFilter.GatewayPrincipal;
 import com.microservices.gateway.services.gRPCServices.BookingGRPCService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -14,7 +15,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
@@ -46,7 +49,7 @@ public class BookingController {
     private final BookingGRPCService bookingGRPCService;
 
     @Operation(summary = "Create a new booking", 
-               description = "Creates a new booking for selected seats on a show")
+               description = "Creates a booking for the authenticated user. The request userId is ignored.")
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "201",
@@ -60,12 +63,24 @@ public class BookingController {
     })
     @PostMapping
     public Mono<ResponseEntity<BookingResponseDTO>> createBooking(
-            @Valid @RequestBody CreateBookingRequestDTO request) {
-        
-        log.info("REST: Received request to create booking for user {} on show {}", 
-                request.userId(), request.showId());
+            @Valid @RequestBody CreateBookingRequestDTO request,
+            Authentication authentication) {
 
-        return Mono.fromCallable(() -> bookingGRPCService.createBooking(request))
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof GatewayPrincipal principal)
+                || principal.userId() == null) {
+            log.warn("Cannot book seats without an authenticated user identity");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated user identity required");
+        }
+
+        CreateBookingRequestDTO authenticatedRequest = new CreateBookingRequestDTO(
+                principal.userId().toString(), request.showId(), request.seatIds(),
+                request.lockId(), request.email(), request.phone());
+
+        log.info("REST: Received request to create booking for user {} on show {}", 
+                authenticatedRequest.userId(), authenticatedRequest.showId());
+
+        return Mono.fromCallable(() -> bookingGRPCService.createBooking(authenticatedRequest))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response))
                 .doOnSuccess(response -> log.info("REST: Booking created successfully: {}", 
@@ -153,27 +168,40 @@ public class BookingController {
     }
 
     @Operation(summary = "List user bookings", 
-               description = "Lists all bookings for a specific user")
+               description = "Lists bookings for the authenticated user; the path user ID must match.")
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
                     description = "Bookings retrieved successfully",
                     content = @Content(schema = @Schema(implementation = ListBookingsResponseDTO.class))
             ),
-            @ApiResponse(responseCode = "400", description = "Invalid user ID format"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token")
+            @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token"),
+            @ApiResponse(responseCode = "403", description = "User ID does not match the authenticated user")
     })
     @GetMapping("/user/{userId}")
     public Mono<ResponseEntity<ListBookingsResponseDTO>> listUserBookings(
-            @PathVariable String userId) {
-        
-        log.info("REST: Received request to list bookings for user {}", userId);
+            @PathVariable String userId,
+            Authentication authentication) {
 
-        return Mono.fromCallable(() -> bookingGRPCService.listUserBookings(userId))
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof GatewayPrincipal principal)
+                || principal.userId() == null) {
+            log.warn("Cannot list bookings without an authenticated user identity");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated user identity required");
+        }
+        String authenticatedUserId = principal.userId().toString();
+        if (!authenticatedUserId.equalsIgnoreCase(userId)) {
+            log.warn("Cannot list bookings for a different user");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User ID does not match authenticated user");
+        }
+
+        log.info("REST: Received request to list bookings for user {}", authenticatedUserId);
+
+        return Mono.fromCallable(() -> bookingGRPCService.listUserBookings(authenticatedUserId))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(ResponseEntity::ok)
                 .doOnSuccess(response -> log.info("REST: Found {} bookings for user {}", 
-                        response.getBody().totalCount(), userId))
-                .doOnError(error -> log.error("REST: Error listing bookings for user {}", userId, error));
+                        response.getBody().totalCount(), authenticatedUserId))
+                .doOnError(error -> log.error("REST: Error listing bookings for user {}", authenticatedUserId, error));
     }
 }

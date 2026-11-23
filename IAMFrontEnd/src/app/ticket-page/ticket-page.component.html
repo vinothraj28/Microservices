@@ -1,0 +1,64 @@
+<main class="tickets-page">
+  <header class="tickets-header">
+    <div>
+      <p class="eyebrow">Your booking</p>
+      <h1>Your tickets</h1>
+      <p class="booking-reference">Booking reference: {{ bookingId }}</p>
+    </div>
+    @if (tickets().length > 0) {
+      <button type="button" class="primary-button" (click)="downloadPdf()" [disabled]="downloading()">
+        {{ downloading() ? 'Preparing PDF...' : 'Download PDF' }}
+      </button>
+    }
+  </header>
+
+  @if (loading()) {
+    <p class="message" role="status">Loading your tickets...</p>
+  }
+  @if (error()) {
+    <section class="message error" role="alert">
+      <p>{{ error() }}</p>
+      @if (bookingId) {
+        <button type="button" class="secondary-button" (click)="retry()" [disabled]="loading()">
+          Retry loading tickets
+        </button>
+      }
+    </section>
+  }
+  @if (downloadError()) {
+    <p class="message error" role="alert">{{ downloadError() }}</p>
+  }
+
+  <section class="ticket-list" aria-label="Tickets">
+    @for (ticket of tickets(); track ticket.ticketId) {
+      <article class="ticket-card">
+        <div class="ticket-details">
+          <div class="ticket-title">
+            <h2>Seat {{ seatLabel(ticket) }}</h2>
+            <span class="status">{{ ticket.status }}</span>
+          </div>
+          <dl>
+            <div><dt>Ticket ID</dt><dd>{{ ticket.ticketId }}</dd></div>
+            @if (ticket.show?.movie?.title; as title) {
+              <div><dt>Movie</dt><dd>{{ title }}</dd></div>
+            }
+            @if (ticket.show?.showDateTime; as showDateTime) {
+              <div><dt>Show time</dt><dd>{{ showDateTime | date:'medium' }}</dd></div>
+            }
+            <div><dt>Price</dt><dd>{{ ticket.price | currency:'INR' }}</dd></div>
+            <div><dt>Issued</dt><dd>{{ ticket.issuedAt ? (ticket.issuedAt | date:'medium') : 'Not available' }}</dd></div>
+          </dl>
+        </div>
+        <div class="qr">
+          @if (ticket.qrCode) {
+            <img [src]="'data:image/png;base64,' + ticket.qrCode" [alt]="'QR code for ticket ' + ticket.ticketId" />
+          } @else {
+            <p>QR code unavailable. Contact support.</p>
+          }
+        </div>
+      </article>
+    }
+  </section>
+
+  <a class="dashboard-link" routerLink="/base/dashboard">Return to dashboard</a>
+</main>

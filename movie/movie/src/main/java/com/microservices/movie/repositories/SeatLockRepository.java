@@ -26,9 +26,22 @@ public interface SeatLockRepository extends JpaRepository<SeatLock, UUID> {
     
     @Query("SELECT sl FROM SeatLock sl WHERE sl.status = 'ACTIVE' AND sl.lockExpiry < :expiryTime")
     List<SeatLock> findExpiredLocks(@Param("expiryTime") LocalDateTime expiryTime);
+
+    @Modifying
+    @Query("UPDATE SeatLock sl SET sl.status = 'EXPIRED' WHERE sl.status = 'ACTIVE' AND sl.lockExpiry < :expiryTime")
+    int markExpiredLocks(@Param("expiryTime") LocalDateTime expiryTime);
+
+    @Modifying
+    @Query("UPDATE SeatLock sl SET sl.status = 'EXPIRED' WHERE sl.id IN :lockIds AND sl.status = 'ACTIVE'")
+    int markLocksExpiredByIds(@Param("lockIds") List<UUID> lockIds);
     
     @Query("SELECT sl FROM SeatLock sl WHERE sl.showId = :showId AND sl.userId = :userId AND sl.status = 'ACTIVE' ORDER BY sl.id DESC")
     Optional<SeatLock> findByShowIdAndUserId(@Param("showId") UUID showId, @Param("userId") UUID userId);
+
+    @Query("SELECT sl FROM SeatLock sl WHERE sl.showId = :showId AND sl.userId = :userId AND sl.status = 'ACTIVE' AND sl.lockExpiry > :now")
+    List<SeatLock> findActiveLocksForUser(@Param("showId") UUID showId,
+                                          @Param("userId") UUID userId,
+                                          @Param("now") LocalDateTime now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT sl FROM SeatLock sl WHERE sl.id = :lockId")

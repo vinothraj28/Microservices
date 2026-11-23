@@ -54,6 +54,22 @@ public class GlobalExceptionController {
 
         Status.Code code = ex.getStatus().getCode();
 
+        if (code == Status.Code.INVALID_ARGUMENT) {
+            return buildErrorResponse(
+                    HttpStatus.BAD_REQUEST,
+                    grpcMessage(ex, "Invalid request"),
+                    request.getURI().getPath()
+            );
+        }
+
+        if (code == Status.Code.FAILED_PRECONDITION) {
+            return buildErrorResponse(
+                    HttpStatus.CONFLICT,
+                    grpcMessage(ex, "Request precondition failed"),
+                    request.getURI().getPath()
+            );
+        }
+
         if (code == Status.Code.ALREADY_EXISTS) {
             return buildErrorResponse(
                     HttpStatus.CONFLICT,

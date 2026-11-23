@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpResponse } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, finalize, shareReplay } from 'rxjs';
 
 import { APP_CONFIG } from '../../config/app-config.token';
 import { AuthSessionService } from './auth-session.service';
@@ -60,6 +60,7 @@ export class AuthService {
   private readonly httpClient = inject(HttpClient);
   private readonly appConfig = inject(APP_CONFIG);
   private readonly authSession = inject(AuthSessionService);
+  private refreshInFlight$: Observable<{ accessToken: string }> | null = null;
 
   register(request: RegisterRequest): Observable<void> {
     return this.httpClient.post<void>(this.appConfig.auth.registerUrl, request);
@@ -86,9 +87,23 @@ export class AuthService {
   }
 
   refreshToken(): Observable<{ accessToken: string }> {
-    return this.httpClient.post<{ accessToken: string }>(this.appConfig.auth.refreshTokenUrl, null, {
-      withCredentials: true
-    });
+    if (!this.refreshInFlight$) {
+      this.refreshInFlight$ = this.httpClient.post<{ accessToken: string }>(
+        this.appConfig.auth.tokenUrl,
+        {
+          grantType: 'refresh_token',
+          clientId: this.appConfig.auth.clientId,
+        },
+        { withCredentials: true }
+      ).pipe(
+        finalize(() => {
+          this.refreshInFlight$ = null;
+        }),
+        shareReplay({ bufferSize: 1, refCount: false }),
+      );
+    }
+
+    return this.refreshInFlight$;
   }
 
   async authorize(): Promise<void> {

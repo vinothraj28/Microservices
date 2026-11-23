@@ -74,7 +74,8 @@ public class ShowServiceImpl implements ShowService {
                 .showType(show.getShowType())
                 .build();
         // theaterId is populated automatically by Show's @PrePersist from screen.getTheater()
-        return showRepository.save(showToPersist);
+        Show savedShow = showRepository.saveAndFlush(showToPersist);
+        return getShowWithDetails(savedShow.getId());
     }
 
     @Override
@@ -83,13 +84,25 @@ public class ShowServiceImpl implements ShowService {
         log.info("Updating show with id: {}", showId);
         Show existingShow = getShow(showId);
 
-        UUID movieId = requireEntityId(show.getMovie(), "movie");
-        UUID screenId = requireEntityId(show.getScreen(), "screen");
+        UUID movieId = show.getMovie() != null && show.getMovie().getId() != null
+                ? show.getMovie().getId()
+                : existingShow.getMovie().getId();
+        UUID screenId = show.getScreen() != null && show.getScreen().getId() != null
+                ? show.getScreen().getId()
+                : existingShow.getScreen().getId();
 
         Movie movie = movieRepository.findById(movieId)
                 .orElseThrow(() -> new ResourceNotFoundException("Movie", movieId.toString()));
         Screen screen = screenRepository.findById(screenId)
                 .orElseThrow(() -> new ResourceNotFoundException("Screen", screenId.toString()));
+
+        UUID requestedTheaterId = show.getTheaterId();
+        if (screen.getTheater() == null) {
+            throw new InvalidRequestException("Screen " + screenId + " is not assigned to a theater");
+        }
+        if (requestedTheaterId != null && !requestedTheaterId.equals(screen.getTheater().getId())) {
+            throw new InvalidRequestException("Provided theater does not match the screen's theater");
+        }
 
         LocalDateTime showDateTime = show.getShowDateTime() == null ? existingShow.getShowDateTime() : show.getShowDateTime();
         validateSchedule(screenId, showDateTime, movie.getDurationMinutes(), showId);
@@ -99,13 +112,18 @@ public class ShowServiceImpl implements ShowService {
         existingShow.setShowDateTime(showDateTime);
         existingShow.setBasePrice(show.getBasePrice() == null ? existingShow.getBasePrice() : show.getBasePrice());
         existingShow.setShowType(show.getShowType() == null ? existingShow.getShowType() : show.getShowType());
-        return showRepository.save(existingShow);
+        Show savedShow = showRepository.saveAndFlush(existingShow);
+        return getShowWithDetails(savedShow.getId());
     }
 
     @Override
     @Transactional(readOnly = true)
     public Show getShow(UUID showId) {
-        return showRepository.findById(showId)
+        return getShowWithDetails(showId);
+    }
+
+    private Show getShowWithDetails(UUID showId) {
+        return showRepository.findDetailedById(showId)
                 .orElseThrow(() -> new ResourceNotFoundException("Show", showId.toString()));
     }
 

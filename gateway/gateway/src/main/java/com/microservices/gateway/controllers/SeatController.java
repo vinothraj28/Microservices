@@ -1,6 +1,7 @@
 package com.microservices.gateway.controllers;
 
 import com.microservices.gateway.DTOS.seat.*;
+import com.microservices.gateway.filters.JWTFilter.GatewayPrincipal;
 import com.microservices.gateway.services.gRPCServices.SeatGRPCService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -14,7 +15,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
@@ -44,7 +47,7 @@ public class SeatController {
     private final SeatGRPCService seatGRPCService;
 
     @Operation(summary = "Lock seats", 
-               description = "Locks selected seats for 5 minutes. Returns lockId required for booking.")
+               description = "Locks selected seats for the authenticated user. The request userId is ignored.")
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "201",
@@ -58,12 +61,23 @@ public class SeatController {
     })
     @PostMapping("/lock")
     public Mono<ResponseEntity<LockSeatsResponseDTO>> lockSeats(
-            @Valid @RequestBody LockSeatsRequestDTO request) {
-        
-        log.info("REST: Received request to lock {} seats for user {} on show {}", 
-                request.seatIds().size(), request.userId(), request.showId());
+            @Valid @RequestBody LockSeatsRequestDTO request,
+            Authentication authentication) {
 
-        return Mono.fromCallable(() -> seatGRPCService.lockSeats(request))
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof GatewayPrincipal principal)
+                || principal.userId() == null) {
+            log.warn("Cannot lock seats without an authenticated user identity");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated user identity required");
+        }
+
+        LockSeatsRequestDTO authenticatedRequest = new LockSeatsRequestDTO(
+                request.showId(), request.seatIds(), principal.userId().toString());
+
+        log.info("REST: Received request to lock {} seats for user {} on show {}", 
+                authenticatedRequest.seatIds().size(), authenticatedRequest.userId(), authenticatedRequest.showId());
+
+        return Mono.fromCallable(() -> seatGRPCService.lockSeats(authenticatedRequest))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(response -> {
                     if (response.success()) {
