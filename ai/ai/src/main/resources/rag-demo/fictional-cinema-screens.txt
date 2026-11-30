@@ -1,0 +1,3 @@
+Fictional training example: Moonlight Cinema is an imaginary cinema.
+It has two imaginary screens called Starlight and Moonbeam.
+This is not a real cinema or booking policy.

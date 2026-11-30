@@ -17,6 +17,9 @@ export interface AppConfig {
     setupUrl: string;
     confirmUrl: string;
   };
+  ai?: {
+    questionUrl: string;
+  };
   movie: {
     registerUrl: string;
     updateUrl: string;

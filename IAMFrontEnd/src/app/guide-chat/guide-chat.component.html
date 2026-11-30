@@ -1,0 +1,50 @@
+<section class="guide-chat" aria-labelledby="guide-chat-title">
+  <h1 id="guide-chat-title">BookQuick assistant</h1>
+  <p>Ask a question about using BookQuick. Do not include personal or payment details.</p>
+  <p>Conversation is kept on this page only and is lost when you leave or refresh.
+    Up to three recent exchanges are sent as context; long answers may be shortened.</p>
+
+  @if (turns.length) {
+    <section class="conversation" aria-label="Conversation">
+      @for (turn of turns; track $index) {
+        <div class="turn">
+          <div class="message message--question">
+            <h2>You</h2>
+            <p>{{ turn.question }}</p>
+          </div>
+          <div class="message message--answer">
+            <h2>Assistant</h2>
+            <p>{{ turn.answer }}</p>
+          </div>
+        </div>
+      }
+    </section>
+    <button class="clear-button" type="button" [disabled]="loading" (click)="conversationCleared.emit()">
+      Clear conversation
+    </button>
+  }
+
+  <form (ngSubmit)="submitQuestion()">
+    <label for="guide-chat-question">Your question</label>
+    <textarea
+      id="guide-chat-question"
+      name="question"
+      [ngModel]="question"
+      (ngModelChange)="questionChange.emit($event)"
+      [disabled]="loading"
+      maxlength="1000"
+      rows="4"
+      required
+    ></textarea>
+    <button type="submit" [disabled]="loading || !question.trim()">
+      {{ loading ? 'Finding an answer...' : 'Ask' }}
+    </button>
+  </form>
+
+  @if (loading) {
+    <p role="status">Finding an answer. This may take a few minutes.</p>
+  }
+  @if (error) {
+    <p role="alert">{{ error }}</p>
+  }
+</section>

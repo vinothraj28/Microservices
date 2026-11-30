@@ -55,6 +55,21 @@
           <span class="nav-label">Dashboard</span>
         </a>
 
+        <a
+          class="nav-item"
+          routerLink="/base/assistant"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          aria-label="Assistant"
+        >
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M4 3h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8l-5 3V5a2 2 0 0 1 1-2zm2 5v2h12V8zm0 4v2h8v-2z" />
+            </svg>
+          </span>
+          <span class="nav-label">Assistant</span>
+        </a>
+
         <!-- Movies -->
         <div class="nav-item-group">
           <button
@@ -405,6 +420,22 @@
           </div>
 
           <div class="dropdown-divider"></div>
+
+          <a
+            class="dropdown-item"
+            routerLink="/base/assistant"
+            (click)="isUserMenuOpen = false"
+          >
+            <span class="dropdown-icon">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M4 3h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8l-5 3V5a2 2 0 0 1 1-2zm2 5v2h12V8zm0 4v2h8v-2z" />
+              </svg>
+            </span>
+            <span>
+              <strong>Assistant</strong>
+              <small>Ask about BookQuick</small>
+            </span>
+          </a>
 
           <a class="dropdown-item" href="javascript:void(0)">
             <span class="dropdown-icon">

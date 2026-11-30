@@ -1,0 +1,200 @@
+BOOKQUICK APPLICATION USER GUIDE
+Draft derived from repository code inspected on 2026-11-30.
+
+Purpose and limits
+
+This guide describes application screens and the intended user flow visible in
+the repository. It is not proof that a deployed environment has been tested or
+that every feature is enabled. Screens, validation, and available services can
+change. Review this guide against the deployed version before publishing it.
+
+This guide cannot tell you which shows, seats, prices, bookings, payments, or
+tickets are currently available or valid. Use the application's live screens
+and services for current information. It does not define cancellation, refund,
+or seat-lock expiry policies.
+
+1. Create a user account
+
+Open the user registration page at /register, or choose "Create one" on the
+user sign-in page. Enter a user name, date of birth, email address, and
+password, then choose "Create account". The form reports success or failure.
+After successful registration, use the sign-in page to continue.
+
+The registration form requires all four fields, a valid email address, and a
+password of at least eight characters. The gateway additionally validates a
+user name of 3 to 50 characters, a past date of birth, and a password that
+contains uppercase and lowercase letters and a number. The form's checks are
+not the only validation applied by the application.
+
+Admin self-registration is disabled in the admin registration screen. That
+screen instructs users who need admin access to ask a super-admin to provision
+an account. Do not assume that a normal user account grants administrative
+access.
+
+2. Sign in
+
+Open /login for user sign-in. Enter your account email and password and choose
+"Continue Securely". The form requires a valid email and a password. If
+authentication fails, the page asks you to check your credentials and retry.
+An admin-specific sign-in screen is available at /admin/login for provisioned
+admin accounts.
+
+After a successful sign-in, the application may direct you to set up
+multi-factor authentication (MFA) or to verify an existing MFA code. Complete
+the requested step before continuing to the protected application. The
+dashboard and movie-booking screens use authenticated routes.
+
+3. Set up multi-factor authentication
+
+When directed to "Set up MFA", scan the displayed QR code with a compatible
+authenticator app. Enter the current six-digit code from the app and choose
+"Verify and Enable MFA". Keep the page open until setup completes. If the QR
+code cannot be loaded or the code is rejected, follow the error displayed by
+the page and try again. A successful confirmation leads to the dashboard.
+
+An MFA QR code and its authenticator codes are sensitive. Do not submit them
+to the chat assistant or share them with another person.
+
+4. Verify multi-factor authentication
+
+When directed to "Verify MFA", open your authenticator app and enter the
+current six-digit code, then choose "Verify and Continue". The application
+can continue to the dashboard or an allowed post-login destination. If the
+code is rejected, enter the current code and try again. If the session is
+unauthorized, sign in again.
+
+5. Find a show
+
+After signing in, use the Shows menu and choose "List Shows". On the show list
+you can enter a search term and select a movie or theater suggestion. The
+search interface requests at least two characters for suggestions. You can
+also use the displayed date choices and filters for city, time, language, and
+genre. Use "Clear" to reset filters.
+
+Each result can display the movie, theater, screen, show time, base price, and
+seat availability. If there are multiple pages, use the pagination controls.
+If the page cannot load shows, use "Try again". If no results are found, try
+a different movie, theater, date, location, or other filter.
+
+Show results and available seats can change while you are browsing. A result
+in a search or a previous chat answer is not a reservation.
+
+6. Select seats for a show
+
+On a show card, choose "Select Seats" when it is available. The seat-selection
+page loads the show and seat map. Its legend distinguishes available,
+selected, booked, and locked seats. The interface lets you select available
+seats and displays the selected seats and a total. A seat can be selected
+again to remove it from the selection.
+
+The current seat-selection screen requires at least one selected seat and
+limits a selection to ten seats. Use "Clear Selection" to clear the current
+selection or "Back to Shows" to return to the show list. Choose "Proceed to
+Book" to continue. If loading fails, use the page's retry option.
+
+Seat types shown by the interface include regular, premium, recliner, and
+VIP. Prices depend on the show and seat type; check the current screen rather
+than relying on this document for a price.
+
+7. Review booking details and lock seats
+
+The booking page shows the chosen show, selected seats, and displayed total.
+When the page opens with a selection, the application attempts to lock the
+selected seats. Wait for locking to finish before continuing. If the lock
+cannot be confirmed or the seats are no longer available, the application
+returns you to seat selection so you can choose again.
+
+Enter a valid contact email. Phone is optional; when supplied, the form
+expects ten digits. Review the details and choose "Continue to payment".
+The application requests creation of a pending booking before opening the
+payment page. A pending booking is not the same as a confirmed booking.
+
+If you open the booking page without a show and seats in the current selection,
+the application directs you back to the show list. If the booking is created
+but payment details or navigation fail, follow the displayed message and
+contact support before attempting another booking.
+
+8. Pay for a pending booking
+
+The payment page shows the booking reference and amount. The current interface
+offers UPI, credit card, debit card, wallet, and net banking as choices.
+Complete the fields required by the selected method and submit the payment.
+The interface validates method-specific fields before sending the request.
+The presence of an option in the interface does not guarantee that a payment
+provider or method is operational in a particular deployment.
+
+The payment flow can show an initiated or processing state. In that case,
+check the payment status again rather than assuming payment succeeded. If
+payment fails, the failure page offers a status check and a retry path while
+the booking is pending. Follow the messages on the page.
+
+Never put card details, security codes, passwords, MFA codes, or tokens in a
+chat question. Use only the application's designated payment and sign-in
+screens. This guide does not establish that the current payment implementation
+is suitable for real payment data.
+
+9. Confirmation and tickets
+
+After a successful payment response, the payment flow checks the booking and
+attempts to confirm it if it is still pending. Once it receives a confirmed
+booking, it attempts to generate tickets and opens the ticket page.
+
+If payment succeeded but booking confirmation could not be completed, the
+page instructs you to check payment status again and not make another
+payment. If the booking is confirmed but tickets cannot be opened, use the
+available ticket link or contact support; do not pay again.
+
+The ticket page shows a booking reference and available ticket details. When
+tickets are loaded, it offers "Download PDF". A ticket can show the seat,
+movie, show time, price, status, and a QR code when those values are available.
+If tickets do not load, use "Retry loading tickets" or contact support. The
+booking may already be confirmed, so do not pay again merely because the
+ticket page failed.
+
+10. Common questions
+
+Q: Do I have to create an account before booking?
+A: The show, seat-selection, booking, payment, and ticket routes are inside
+authenticated areas of the current application. Create a user account if
+needed, sign in, and complete any requested MFA step.
+
+Q: Does choosing seats on the map confirm my booking?
+A: No. Choosing seats starts the booking flow. The application attempts a
+seat lock, creates a pending booking, processes payment, and then attempts
+confirmation. Check the actual status shown by the application.
+
+Q: Why can I not select a seat?
+A: The seat-selection interface allows only seats marked available to be
+selected. A booked or locked seat is not selectable. Availability can change,
+and a later lock request can still fail.
+
+Q: What should I do if payment succeeded but tickets are unavailable?
+A: Follow the payment or ticket page's guidance, retry loading tickets where
+offered, or contact support. Do not make a second payment solely because
+tickets could not be displayed.
+
+Q: Can I cancel a booking or receive a refund?
+A: This guide does not establish a user-facing cancellation process or a
+refund policy. Check the deployed application's current information or
+contact the application operator. Do not rely on fictional demo policies.
+
+Repository sources for maintainers
+
+User routes: IAMFrontEnd\src\app\app.routes.ts
+Registration: IAMFrontEnd\src\app\register\register.component.ts and
+IAMFrontEnd\src\app\register\register.component.html
+Gateway registration validation:
+gateway\gateway\src\main\java\com\microservices\gateway\DTOS\register\RegisterRequestDTO.java
+Sign-in and MFA: IAMFrontEnd\src\app\login\login.component.ts,
+IAMFrontEnd\src\app\mfa-setup\mfa-setup.component.ts, and
+IAMFrontEnd\src\app\verify-mfa\verify-mfa.component.ts
+Show search and seats:
+IAMFrontEnd\src\app\show\show-list-v2\show-list-v2.component.ts and
+IAMFrontEnd\src\app\show\seat-selection\seat-selection.component.ts
+Booking, payment, and tickets: IAMFrontEnd\src\app\booking\booking.component.ts,
+IAMFrontEnd\src\app\payment\payment.component.ts, and
+IAMFrontEnd\src\app\ticket-page\ticket-page.component.ts
+
+These are source references for review, not live data or proof that a deployed
+system behaves identically. Update and re-index this guide when relevant
+functionality changes.

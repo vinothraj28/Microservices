@@ -114,6 +114,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'assistant',
+        canActivate: [authenticatedGuard],
+        loadComponent: () =>
+          import('./guide-chat/guide-chat-page.component').then(
+            (component) => component.GuideChatPageComponent,
+          ),
+      },
+      {
         path: 'theater',
         canActivate: [authenticatedGuard],
         children: [

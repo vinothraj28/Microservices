@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: ai
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+      chat:
+        model: qwen3:4b
+      embedding:
+        model: qwen3-embedding:0.6b
+      init:
+        pull-model-strategy: never
+
+server:
+  port: 8083

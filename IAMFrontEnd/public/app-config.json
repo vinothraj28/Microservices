@@ -18,6 +18,9 @@
     "setupUrl": "http://localhost:8080/api/v1/mfa/setup",
     "confirmUrl": "http://localhost:8080/api/v1/mfa/confirm"
   },
+  "ai": {
+    "questionUrl": "http://localhost:8080/api/v1/ai/questions"
+  },
   "movie": {
     "registerUrl": "http://localhost:8080/api/v1/movies/",
     "updateUrl": "http://localhost:8080/api/v1/movies/",

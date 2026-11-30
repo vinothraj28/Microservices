@@ -17,6 +17,36 @@ services:
       timeout: 5s
       retries: 10
 
+  ai-vector-db:
+    image: pgvector/pgvector:0.8.1-pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ai_vector
+    volumes:
+      - ai_vector_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  ai:
+    build:
+      context: ./ai/ai
+      dockerfile: Dockerfile
+    depends_on:
+      ai-vector-db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${AI_SPRING_PROFILES_ACTIVE:-guide-chat}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://ai-vector-db:5432/ai_vector
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_AI_OLLAMA_BASE_URL: http://host.docker.internal:11434
+      SPRING_AI_VECTORSTORE_PGVECTOR_INITIALIZE_SCHEMA: "true"
+      SPRING_AI_VECTORSTORE_PGVECTOR_DIMENSIONS: "1024"
+
   profile:
     build:
       context: .
@@ -61,6 +91,7 @@ services:
       - movie
     environment:
       SERVER_PORT: ${GATEWAY_HTTP_PORT:-8080}
+      AI_SERVICE_BASE_URL: http://ai:8083
       JWT_SECRET: ${JWT_SECRET}
       GRPC_CLIENT_PROFILE_SERVICE_ADDRESS: static://profile:9090
       GRPC_CLIENT_ADDRESS_SERVICE_ADDRESS: static://profile:9090
@@ -83,3 +114,4 @@ services:
 
 volumes:
   postgres_data:
+  ai_vector_data:
