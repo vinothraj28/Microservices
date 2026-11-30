@@ -11,7 +11,8 @@ import java.util.UUID;
 @Entity
 @Table(name = "theaters", indexes = {
     @Index(name = "idx_theater_city", columnList = "city"),
-    @Index(name = "idx_theater_name", columnList = "name")
+    @Index(name = "idx_theater_name", columnList = "name"),
+    @Index(name = "idx_theater_owner", columnList = "ownerId")
 })
 @Getter
 @Setter
@@ -23,6 +24,9 @@ public class Theater extends AuditableEntity implements BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @Column(nullable = true)
+    private UUID ownerId;
 
     @Column(nullable = false, length = 200)
     private String name;

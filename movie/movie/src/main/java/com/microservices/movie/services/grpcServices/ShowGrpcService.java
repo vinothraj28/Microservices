@@ -1,12 +1,14 @@
 package com.microservices.movie.services.grpcServices;
 
 import com.microservices.movie.grpc.*;
+import com.microservices.movie.exceptions.AuthorizationException;
 import com.microservices.movie.mappers.MovieMapper;
 import com.microservices.movie.mappers.ScreenMapper;
 import com.microservices.movie.mappers.ShowMapper;
 import com.microservices.movie.models.entities.Show;
 import com.microservices.movie.models.enums.SeatStatus;
 import com.microservices.movie.services.interfaces.ShowService;
+import com.microservices.movie.security.ResourceAuthorizationService;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import lombok.RequiredArgsConstructor;
@@ -49,6 +51,7 @@ public class ShowGrpcService extends ShowServiceGrpc.ShowServiceImplBase {
     private final ShowMapper showMapper;
     private final MovieMapper movieMapper;
     private final ScreenMapper screenMapper;
+    private final ResourceAuthorizationService authorization;
 
     /**
      * Creates a new show
@@ -66,6 +69,7 @@ public class ShowGrpcService extends ShowServiceGrpc.ShowServiceImplBase {
 
         try {
             validateCreateShowRequest(request);
+            authorization.requireTheaterOwner(UUID.fromString(request.getTheaterId()));
 
             Show show = showMapper.toShow(request);
 
@@ -79,6 +83,9 @@ public class ShowGrpcService extends ShowServiceGrpc.ShowServiceImplBase {
             responseObserver.onCompleted();
             log.info("gRPC: Show created successfully with ID: {}", createdShow.getId());
 
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asRuntimeException());
         } catch (IllegalArgumentException e) {
             log.error("gRPC: Invalid argument for creating show", e);
             responseObserver.onError(
@@ -136,6 +143,7 @@ public class ShowGrpcService extends ShowServiceGrpc.ShowServiceImplBase {
 
         try {
             UUID showId = UUID.fromString(request.getShowId());
+            authorization.requireShowOwner(showId);
             Show updateData = showMapper.toShow(request);
 
             Show updatedShow = showService.updateShow(showId, updateData);
@@ -145,6 +153,9 @@ public class ShowGrpcService extends ShowServiceGrpc.ShowServiceImplBase {
             responseObserver.onCompleted();
             log.info("gRPC: Show updated successfully: {}", showId);
 
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asRuntimeException());
         } catch (IllegalArgumentException e) {
             log.error("gRPC: Invalid show ID format", e);
             responseObserver.onError(

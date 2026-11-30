@@ -1,6 +1,7 @@
 package com.microservices.gateway.controllers;
 
 import com.microservices.gateway.DTOS.ticket.*;
+import com.microservices.gateway.filters.JWTFilter.GatewayPrincipal;
 import com.microservices.gateway.services.gRPCServices.TicketGRPCService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -14,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -62,12 +64,15 @@ public class TicketController {
     })
     @PostMapping("/generate")
     public Mono<ResponseEntity<ListTicketsResponseDTO>> generateTickets(
-            @Valid @RequestBody GenerateTicketsRequestDTO request) {
+            @Valid @RequestBody GenerateTicketsRequestDTO request,
+            Authentication authentication) {
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
         
         log.info("REST: Received request to generate tickets for booking {}", request.bookingId());
 
         return Mono.fromCallable(() -> {
-                    List<TicketResponseDTO> tickets = ticketGRPCService.generateTickets(request);
+                    List<TicketResponseDTO> tickets = ticketGRPCService.generateTickets(
+                            request, principal.accessToken());
                     return new ListTicketsResponseDTO(tickets);
                 })
                 .subscribeOn(Schedulers.boundedElastic())
@@ -91,11 +96,13 @@ public class TicketController {
     })
     @GetMapping("/{ticketId}")
     public Mono<ResponseEntity<TicketResponseDTO>> getTicket(
-            @PathVariable String ticketId) {
+            @PathVariable String ticketId,
+            Authentication authentication) {
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
         
         log.info("REST: Received request to get ticket {}", ticketId);
 
-        return Mono.fromCallable(() -> ticketGRPCService.getTicket(ticketId))
+        return Mono.fromCallable(() -> ticketGRPCService.getTicket(ticketId, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(ResponseEntity::ok)
                 .doOnSuccess(response -> log.info("REST: Ticket retrieved successfully: {}", ticketId))
@@ -115,12 +122,14 @@ public class TicketController {
     })
     @PostMapping("/verify")
     public Mono<ResponseEntity<String>> verifyTicket(
-            @Valid @RequestBody VerifyTicketRequestDTO request) {
+            @Valid @RequestBody VerifyTicketRequestDTO request,
+            Authentication authentication) {
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
         
         log.info("REST: Received request to verify ticket");
 
         return Mono.fromCallable(() -> {
-                    boolean isValid = ticketGRPCService.verifyTicket(request);
+                    boolean isValid = ticketGRPCService.verifyTicket(request, principal.accessToken());
                     return isValid ? "Ticket verified successfully" : "Ticket verification failed";
                 })
                 .subscribeOn(Schedulers.boundedElastic())
@@ -143,11 +152,14 @@ public class TicketController {
     })
     @GetMapping("/booking/{bookingId}")
     public Mono<ResponseEntity<ListTicketsResponseDTO>> listTicketsByBooking(
-            @PathVariable String bookingId) {
+            @PathVariable String bookingId,
+            Authentication authentication) {
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
         
         log.info("REST: Received request to list tickets for booking {}", bookingId);
 
-        return Mono.fromCallable(() -> ticketGRPCService.listTicketsByBooking(bookingId))
+        return Mono.fromCallable(() -> ticketGRPCService.listTicketsByBooking(
+                bookingId, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(ResponseEntity::ok)
                 .doOnSuccess(response -> log.info("REST: Found {} tickets for booking {}", 
@@ -169,12 +181,14 @@ public class TicketController {
     })
     @PostMapping("/cancel/{bookingId}")
     public Mono<ResponseEntity<String>> cancelTickets(
-            @PathVariable String bookingId) {
+            @PathVariable String bookingId,
+            Authentication authentication) {
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
         
         log.info("REST: Received request to cancel tickets for booking {}", bookingId);
 
         return Mono.fromCallable(() -> {
-                    ticketGRPCService.cancelTickets(bookingId);
+                    ticketGRPCService.cancelTickets(bookingId, principal.accessToken());
                     return "Successfully cancelled tickets";
                 })
                 .subscribeOn(Schedulers.boundedElastic())

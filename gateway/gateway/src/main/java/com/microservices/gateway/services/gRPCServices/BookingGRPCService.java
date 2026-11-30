@@ -4,6 +4,7 @@ import com.google.protobuf.Timestamp;
 import com.microservices.gateway.DTOS.booking.*;
 import com.microservices.gateway.DTOS.show.SeatInfoDTO;
 import com.microservices.gateway.DTOS.show.ShowResponseDTO;
+import com.microservices.gateway.security.GrpcAuthentication;
 import com.microservices.movie.grpc.*;
 import io.grpc.StatusRuntimeException;
 import lombok.extern.slf4j.Slf4j;
@@ -31,7 +32,7 @@ public class BookingGRPCService {
     @GrpcClient("movie-service")
     private BookingServiceGrpc.BookingServiceBlockingStub bookingServiceStub;
 
-    public BookingResponseDTO createBooking(CreateBookingRequestDTO request) {
+    public BookingResponseDTO createBooking(CreateBookingRequestDTO request, String accessToken) {
         log.info("Gateway gRPC: Creating booking for user {} on show {}", request.userId(), request.showId());
 
         try {
@@ -44,15 +45,16 @@ public class BookingGRPCService {
                     .setLockId(request.lockId())
                     .build();
 
-            BookingResponse grpcResponse = bookingServiceStub.createBooking(grpcRequest);
+            BookingResponse grpcResponse = GrpcAuthentication.authenticated(
+                    bookingServiceStub, accessToken).createBooking(grpcRequest);
             return mapToBookingResponseDTO(grpcResponse);
         } catch (StatusRuntimeException e) {
             log.error("gRPC error creating booking: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to create booking: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 
-    public BookingResponseDTO confirmBooking(ConfirmBookingRequestDTO request) {
+    public BookingResponseDTO confirmBooking(ConfirmBookingRequestDTO request, String accessToken) {
         log.info("Gateway gRPC: Confirming booking {} with payment {}", request.bookingId(), request.paymentId());
 
         try {
@@ -61,15 +63,16 @@ public class BookingGRPCService {
                     .setPaymentId(request.paymentId())
                     .build();
 
-            BookingResponse grpcResponse = bookingServiceStub.confirmBooking(grpcRequest);
+            BookingResponse grpcResponse = GrpcAuthentication.authenticated(
+                    bookingServiceStub, accessToken).confirmBooking(grpcRequest);
             return mapToBookingResponseDTO(grpcResponse);
         } catch (StatusRuntimeException e) {
             log.error("gRPC error confirming booking: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to confirm booking: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 
-    public BookingResponseDTO cancelBooking(CancelBookingRequestDTO request) {
+    public BookingResponseDTO cancelBooking(CancelBookingRequestDTO request, String accessToken) {
         log.info("Gateway gRPC: Cancelling booking {}", request.bookingId());
 
         try {
@@ -78,17 +81,18 @@ public class BookingGRPCService {
                     .setReason(request.reason() != null ? request.reason() : "")
                     .build();
 
-            bookingServiceStub.cancelBooking(grpcRequest);
+            GrpcAuthentication.authenticated(
+                    bookingServiceStub, accessToken).cancelBooking(grpcRequest);
             
             // Fetch updated booking
-            return getBooking(request.bookingId());
+            return getBooking(request.bookingId(), accessToken);
         } catch (StatusRuntimeException e) {
             log.error("gRPC error cancelling booking: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to cancel booking: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 
-    public BookingResponseDTO getBooking(String bookingId) {
+    public BookingResponseDTO getBooking(String bookingId, String accessToken) {
         log.info("Gateway gRPC: Getting booking {}", bookingId);
 
         try {
@@ -96,15 +100,16 @@ public class BookingGRPCService {
                     .setBookingId(bookingId)
                     .build();
 
-            BookingResponse grpcResponse = bookingServiceStub.getBooking(grpcRequest);
+            BookingResponse grpcResponse = GrpcAuthentication.authenticated(
+                    bookingServiceStub, accessToken).getBooking(grpcRequest);
             return mapToBookingResponseDTO(grpcResponse);
         } catch (StatusRuntimeException e) {
             log.error("gRPC error getting booking: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to get booking: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 
-    public ListBookingsResponseDTO listUserBookings(String userId) {
+    public ListBookingsResponseDTO listUserBookings(String userId, String accessToken) {
         log.info("Gateway gRPC: Listing bookings for user {}", userId);
 
         try {
@@ -114,7 +119,8 @@ public class BookingGRPCService {
                     .setSize(100)
                     .build();
 
-            ListBookingsResponse grpcResponse = bookingServiceStub.listUserBookings(grpcRequest);
+            ListBookingsResponse grpcResponse = GrpcAuthentication.authenticated(
+                    bookingServiceStub, accessToken).listUserBookings(grpcRequest);
             
             List<BookingResponseDTO> bookings = grpcResponse.getBookingsList().stream()
                     .map(this::mapToBookingResponseDTO)
@@ -123,7 +129,7 @@ public class BookingGRPCService {
             return new ListBookingsResponseDTO(bookings, grpcResponse.getTotalCount());
         } catch (StatusRuntimeException e) {
             log.error("gRPC error listing user bookings: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to list bookings: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 

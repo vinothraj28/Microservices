@@ -4,7 +4,7 @@ server:
 jwt:
   secret: ${JWT_SECRET}
   issuer: https://microservices.iam.local
-  audience: movie-service
+  audience: profile-service
   expiration-minutes: 60
   refresh-expiration-days: 7
 

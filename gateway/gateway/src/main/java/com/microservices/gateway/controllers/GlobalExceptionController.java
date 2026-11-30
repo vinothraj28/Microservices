@@ -86,6 +86,22 @@ public class GlobalExceptionController {
             );
         }
 
+        if (code == Status.Code.UNAUTHENTICATED) {
+            return buildErrorResponse(
+                    HttpStatus.UNAUTHORIZED,
+                    grpcMessage(ex, "Authentication required"),
+                    request.getURI().getPath()
+            );
+        }
+
+        if (code == Status.Code.PERMISSION_DENIED) {
+            return buildErrorResponse(
+                    HttpStatus.FORBIDDEN,
+                    grpcMessage(ex, "Access denied"),
+                    request.getURI().getPath()
+            );
+        }
+
         if (code == Status.Code.UNAVAILABLE) {
             return buildErrorResponse(
                     HttpStatus.SERVICE_UNAVAILABLE,

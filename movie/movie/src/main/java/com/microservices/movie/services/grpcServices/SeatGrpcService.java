@@ -1,11 +1,13 @@
 package com.microservices.movie.services.grpcServices;
 
 import com.microservices.movie.exceptions.ResourceNotFoundException;
+import com.microservices.movie.exceptions.AuthorizationException;
 import com.microservices.movie.exceptions.SeatLockException;
 import com.microservices.movie.grpc.*;
 import com.microservices.movie.models.entities.SeatLock;
 import com.microservices.movie.models.enums.SeatStatus;
 import com.microservices.movie.services.interfaces.SeatLockService;
+import com.microservices.movie.security.ResourceAuthorizationService;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +37,7 @@ import java.util.stream.Collectors;
 public class SeatGrpcService extends SeatServiceGrpc.SeatServiceImplBase {
 
     private final SeatLockService seatLockService;
+    private final ResourceAuthorizationService authorization;
     private static final DateTimeFormatter ISO_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
     @Override
@@ -44,7 +47,7 @@ public class SeatGrpcService extends SeatServiceGrpc.SeatServiceImplBase {
         
         try {
             UUID showId = UUID.fromString(request.getShowId());
-            UUID userId = UUID.fromString(request.getUserId());
+            UUID userId = authorization.actor().userId();
             List<UUID> seatIds = request.getSeatIdsList().stream()
                     .map(UUID::fromString)
                     .collect(Collectors.toList());
@@ -62,6 +65,9 @@ public class SeatGrpcService extends SeatServiceGrpc.SeatServiceImplBase {
             responseObserver.onNext(response);
             responseObserver.onCompleted();
             log.info("gRPC: Seats locked successfully with lock ID {}", seatLock.getId());
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in LockSeats request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT
@@ -92,9 +98,9 @@ public class SeatGrpcService extends SeatServiceGrpc.SeatServiceImplBase {
         
         try {
             UUID lockId = UUID.fromString(request.getLockId());
+            authorization.requireSeatLockOwner(lockId);
             
-            // Service call would unlock seats (implementation depends on SeatLockService)
-            seatLockService.unlockSeats(lockId, null);
+            seatLockService.unlockSeats(lockId, authorization.actor().userId());
 
             UnlockSeatsResponse response = UnlockSeatsResponse.newBuilder()
                     .setSuccess(true)
@@ -104,6 +110,9 @@ public class SeatGrpcService extends SeatServiceGrpc.SeatServiceImplBase {
             responseObserver.onNext(response);
             responseObserver.onCompleted();
             log.info("gRPC: Seats unlocked successfully for lock {}", lockId);
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in UnlockSeats request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT

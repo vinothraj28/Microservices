@@ -77,7 +77,8 @@ public class SeatController {
         log.info("REST: Received request to lock {} seats for user {} on show {}", 
                 authenticatedRequest.seatIds().size(), authenticatedRequest.userId(), authenticatedRequest.showId());
 
-        return Mono.fromCallable(() -> seatGRPCService.lockSeats(authenticatedRequest))
+        return Mono.fromCallable(() -> seatGRPCService.lockSeats(
+                authenticatedRequest, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(response -> {
                     if (response.success()) {
@@ -104,11 +105,13 @@ public class SeatController {
     })
     @PostMapping("/unlock")
     public Mono<ResponseEntity<String>> unlockSeats(
-            @Valid @RequestBody UnlockSeatsRequestDTO request) {
+            @Valid @RequestBody UnlockSeatsRequestDTO request,
+            Authentication authentication) {
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
         
         log.info("REST: Received request to unlock seats with lock ID {}", request.lockId());
 
-        return Mono.fromCallable(() -> seatGRPCService.unlockSeats(request))
+        return Mono.fromCallable(() -> seatGRPCService.unlockSeats(request, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(success -> {
                     if (success) {

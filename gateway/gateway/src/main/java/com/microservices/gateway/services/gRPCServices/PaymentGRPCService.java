@@ -2,6 +2,7 @@ package com.microservices.gateway.services.gRPCServices;
 
 import com.google.protobuf.Timestamp;
 import com.microservices.gateway.DTOS.payment.*;
+import com.microservices.gateway.security.GrpcAuthentication;
 import com.microservices.movie.grpc.*;
 import io.grpc.StatusRuntimeException;
 import lombok.extern.slf4j.Slf4j;
@@ -26,7 +27,7 @@ public class PaymentGRPCService {
     @GrpcClient("movie-service")
     private PaymentServiceGrpc.PaymentServiceBlockingStub paymentServiceStub;
 
-    public PaymentResponseDTO initiatePayment(InitiatePaymentRequestDTO request) {
+    public PaymentResponseDTO initiatePayment(InitiatePaymentRequestDTO request, String accessToken) {
         log.info("Gateway gRPC: Initiating payment for booking {} with method {}", 
                 request.bookingId(), request.paymentMethod());
 
@@ -38,15 +39,16 @@ public class PaymentGRPCService {
                     .setUserId(request.userId())
                     .build();
 
-            PaymentResponse grpcResponse = paymentServiceStub.initiatePayment(grpcRequest);
+            PaymentResponse grpcResponse = GrpcAuthentication.authenticated(
+                    paymentServiceStub, accessToken).initiatePayment(grpcRequest);
             return mapToPaymentResponseDTO(grpcResponse);
         } catch (StatusRuntimeException e) {
             log.error("gRPC error initiating payment: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to initiate payment: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 
-    public PaymentResponseDTO processPayment(ProcessPaymentRequestDTO request) {
+    public PaymentResponseDTO processPayment(ProcessPaymentRequestDTO request, String accessToken) {
         log.info("Gateway gRPC: Processing payment {}", request.paymentId());
 
         try {
@@ -55,15 +57,16 @@ public class PaymentGRPCService {
                     .setPaymentDetails(mapToGrpcPaymentDetails(request.paymentDetails()))
                     .build();
 
-            PaymentResponse grpcResponse = paymentServiceStub.processPayment(grpcRequest);
+            PaymentResponse grpcResponse = GrpcAuthentication.authenticated(
+                    paymentServiceStub, accessToken).processPayment(grpcRequest);
             return mapToPaymentResponseDTO(grpcResponse);
         } catch (StatusRuntimeException e) {
             log.error("gRPC error processing payment: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to process payment: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 
-    public PaymentResponseDTO verifyPayment(VerifyPaymentRequestDTO request) {
+    public PaymentResponseDTO verifyPayment(VerifyPaymentRequestDTO request, String accessToken) {
         log.info("Gateway gRPC: Verifying payment {} with transaction {}", 
                 request.paymentId(), request.transactionId());
 
@@ -73,15 +76,17 @@ public class PaymentGRPCService {
                     .setTransactionId(request.transactionId())
                     .build();
 
-            PaymentResponse grpcResponse = paymentServiceStub.verifyPayment(grpcRequest);
+            PaymentResponse grpcResponse = GrpcAuthentication.authenticated(
+                    paymentServiceStub, accessToken).verifyPayment(grpcRequest);
             return mapToPaymentResponseDTO(grpcResponse);
         } catch (StatusRuntimeException e) {
             log.error("gRPC error verifying payment: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to verify payment: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 
-    public RefundResponseDTO processRefund(String paymentId, Double refundAmount, String reason) {
+    public RefundResponseDTO processRefund(
+            String paymentId, Double refundAmount, String reason, String accessToken) {
         log.info("Gateway gRPC: Processing refund for payment {} with amount {}", paymentId, refundAmount);
 
         try {
@@ -91,15 +96,16 @@ public class PaymentGRPCService {
                     .setReason(reason != null ? reason : "")
                     .build();
 
-            RefundResponse grpcResponse = paymentServiceStub.processRefund(grpcRequest);
+            RefundResponse grpcResponse = GrpcAuthentication.authenticated(
+                    paymentServiceStub, accessToken).processRefund(grpcRequest);
             return mapToRefundResponseDTO(grpcResponse);
         } catch (StatusRuntimeException e) {
             log.error("gRPC error processing refund: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to process refund: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 
-    public PaymentResponseDTO getPaymentStatus(String paymentId) {
+    public PaymentResponseDTO getPaymentStatus(String paymentId, String accessToken) {
         log.info("Gateway gRPC: Getting payment status for {}", paymentId);
 
         try {
@@ -107,11 +113,12 @@ public class PaymentGRPCService {
                     .setPaymentId(paymentId)
                     .build();
 
-            PaymentResponse grpcResponse = paymentServiceStub.getPaymentStatus(grpcRequest);
+            PaymentResponse grpcResponse = GrpcAuthentication.authenticated(
+                    paymentServiceStub, accessToken).getPaymentStatus(grpcRequest);
             return mapToPaymentResponseDTO(grpcResponse);
         } catch (StatusRuntimeException e) {
             log.error("gRPC error getting payment status: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to get payment status: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 

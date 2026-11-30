@@ -2,6 +2,7 @@ package com.microservices.gateway.services.gRPCServices;
 
 import com.google.protobuf.Timestamp;
 import com.microservices.gateway.DTOS.ticket.*;
+import com.microservices.gateway.security.GrpcAuthentication;
 import com.microservices.movie.grpc.*;
 import io.grpc.StatusRuntimeException;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +29,7 @@ public class TicketGRPCService {
     @GrpcClient("movie-service")
     private TicketServiceGrpc.TicketServiceBlockingStub ticketServiceStub;
 
-    public List<TicketResponseDTO> generateTickets(GenerateTicketsRequestDTO request) {
+    public List<TicketResponseDTO> generateTickets(GenerateTicketsRequestDTO request, String accessToken) {
         log.info("Gateway gRPC: Generating tickets for booking {}", request.bookingId());
 
         try {
@@ -36,18 +37,19 @@ public class TicketGRPCService {
                     .setBookingId(request.bookingId())
                     .build();
 
-            GenerateTicketsResponse grpcResponse = ticketServiceStub.generateTickets(grpcRequest);
+            GenerateTicketsResponse grpcResponse = GrpcAuthentication.authenticated(
+                    ticketServiceStub, accessToken).generateTickets(grpcRequest);
             
             return grpcResponse.getTicketsList().stream()
                     .map(this::mapToTicketResponseDTO)
                     .collect(Collectors.toList());
         } catch (StatusRuntimeException e) {
             log.error("gRPC error generating tickets: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to generate tickets: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 
-    public TicketResponseDTO getTicket(String ticketId) {
+    public TicketResponseDTO getTicket(String ticketId, String accessToken) {
         log.info("Gateway gRPC: Getting ticket {}", ticketId);
 
         try {
@@ -55,15 +57,16 @@ public class TicketGRPCService {
                     .setTicketId(ticketId)
                     .build();
 
-            TicketResponse grpcResponse = ticketServiceStub.getTicket(grpcRequest);
+            TicketResponse grpcResponse = GrpcAuthentication.authenticated(
+                    ticketServiceStub, accessToken).getTicket(grpcRequest);
             return mapToTicketResponseDTO(grpcResponse);
         } catch (StatusRuntimeException e) {
             log.error("gRPC error getting ticket: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to get ticket: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 
-    public boolean verifyTicket(VerifyTicketRequestDTO request) {
+    public boolean verifyTicket(VerifyTicketRequestDTO request, String accessToken) {
         log.info("Gateway gRPC: Verifying ticket with QR code");
 
         try {
@@ -71,7 +74,8 @@ public class TicketGRPCService {
                     .setQrCode(request.qrCode())
                     .build();
 
-            VerifyTicketResponse grpcResponse = ticketServiceStub.verifyTicket(grpcRequest);
+            VerifyTicketResponse grpcResponse = GrpcAuthentication.authenticated(
+                    ticketServiceStub, accessToken).verifyTicket(grpcRequest);
             
             if (!grpcResponse.getValid()) {
                 throw new RuntimeException("Ticket is invalid or expired");
@@ -80,11 +84,11 @@ public class TicketGRPCService {
             return true;
         } catch (StatusRuntimeException e) {
             log.error("gRPC error verifying ticket: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to verify ticket: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 
-    public ListTicketsResponseDTO listTicketsByBooking(String bookingId) {
+    public ListTicketsResponseDTO listTicketsByBooking(String bookingId, String accessToken) {
         log.info("Gateway gRPC: Listing tickets for booking {}", bookingId);
 
         try {
@@ -92,7 +96,8 @@ public class TicketGRPCService {
                     .setBookingId(bookingId)
                     .build();
 
-            ListTicketsResponse grpcResponse = ticketServiceStub.listTicketsByBooking(grpcRequest);
+            ListTicketsResponse grpcResponse = GrpcAuthentication.authenticated(
+                    ticketServiceStub, accessToken).listTicketsByBooking(grpcRequest);
             
             List<TicketResponseDTO> tickets = grpcResponse.getTicketsList().stream()
                     .map(this::mapToTicketResponseDTO)
@@ -101,11 +106,11 @@ public class TicketGRPCService {
             return new ListTicketsResponseDTO(tickets);
         } catch (StatusRuntimeException e) {
             log.error("gRPC error listing tickets by booking: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to list tickets: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 
-    public void cancelTickets(String bookingId) {
+    public void cancelTickets(String bookingId, String accessToken) {
         log.info("Gateway gRPC: Cancelling tickets for booking {}", bookingId);
 
         try {
@@ -113,14 +118,15 @@ public class TicketGRPCService {
                     .setBookingId(bookingId)
                     .build();
 
-            CancelTicketsResponse grpcResponse = ticketServiceStub.cancelTickets(grpcRequest);
+            CancelTicketsResponse grpcResponse = GrpcAuthentication.authenticated(
+                    ticketServiceStub, accessToken).cancelTickets(grpcRequest);
             
             if (!grpcResponse.getSuccess()) {
                 throw new RuntimeException(grpcResponse.getMessage());
             }
         } catch (StatusRuntimeException e) {
             log.error("gRPC error cancelling tickets: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to cancel tickets: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 

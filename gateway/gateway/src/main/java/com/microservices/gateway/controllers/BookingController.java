@@ -80,7 +80,8 @@ public class BookingController {
         log.info("REST: Received request to create booking for user {} on show {}", 
                 authenticatedRequest.userId(), authenticatedRequest.showId());
 
-        return Mono.fromCallable(() -> bookingGRPCService.createBooking(authenticatedRequest))
+        return Mono.fromCallable(() -> bookingGRPCService.createBooking(
+                authenticatedRequest, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response))
                 .doOnSuccess(response -> log.info("REST: Booking created successfully: {}", 
@@ -103,11 +104,13 @@ public class BookingController {
     })
     @PostMapping("/confirm")
     public Mono<ResponseEntity<BookingResponseDTO>> confirmBooking(
-            @Valid @RequestBody ConfirmBookingRequestDTO request) {
+            @Valid @RequestBody ConfirmBookingRequestDTO request,
+            Authentication authentication) {
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
         
         log.info("REST: Received request to confirm booking {}", request.bookingId());
 
-        return Mono.fromCallable(() -> bookingGRPCService.confirmBooking(request))
+        return Mono.fromCallable(() -> bookingGRPCService.confirmBooking(request, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(ResponseEntity::ok)
                 .doOnSuccess(response -> log.info("REST: Booking confirmed successfully: {}", 
@@ -130,11 +133,13 @@ public class BookingController {
     })
     @PostMapping("/cancel")
     public Mono<ResponseEntity<BookingResponseDTO>> cancelBooking(
-            @Valid @RequestBody CancelBookingRequestDTO request) {
+            @Valid @RequestBody CancelBookingRequestDTO request,
+            Authentication authentication) {
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
         
         log.info("REST: Received request to cancel booking {}", request.bookingId());
 
-        return Mono.fromCallable(() -> bookingGRPCService.cancelBooking(request))
+        return Mono.fromCallable(() -> bookingGRPCService.cancelBooking(request, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(ResponseEntity::ok)
                 .doOnSuccess(response -> log.info("REST: Booking cancelled successfully: {}", 
@@ -156,11 +161,13 @@ public class BookingController {
     })
     @GetMapping("/{bookingId}")
     public Mono<ResponseEntity<BookingResponseDTO>> getBooking(
-            @PathVariable String bookingId) {
+            @PathVariable String bookingId,
+            Authentication authentication) {
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
         
         log.info("REST: Received request to get booking {}", bookingId);
 
-        return Mono.fromCallable(() -> bookingGRPCService.getBooking(bookingId))
+        return Mono.fromCallable(() -> bookingGRPCService.getBooking(bookingId, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(ResponseEntity::ok)
                 .doOnSuccess(response -> log.info("REST: Booking retrieved successfully: {}", bookingId))
@@ -197,7 +204,8 @@ public class BookingController {
 
         log.info("REST: Received request to list bookings for user {}", authenticatedUserId);
 
-        return Mono.fromCallable(() -> bookingGRPCService.listUserBookings(authenticatedUserId))
+        return Mono.fromCallable(() -> bookingGRPCService.listUserBookings(
+                authenticatedUserId, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(ResponseEntity::ok)
                 .doOnSuccess(response -> log.info("REST: Found {} bookings for user {}", 

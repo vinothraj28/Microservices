@@ -1,12 +1,14 @@
 package com.microservices.movie.services.grpcServices;
 
 import com.microservices.movie.grpc.*;
+import com.microservices.movie.exceptions.AuthorizationException;
 import com.microservices.movie.mappers.MovieMapper;
 import com.microservices.movie.mappers.ScreenMapper;
 import com.microservices.movie.mappers.ShowMapper;
 import com.microservices.movie.models.entities.Booking;
 import com.microservices.movie.models.enums.BookingStatus;
 import com.microservices.movie.services.interfaces.BookingService;
+import com.microservices.movie.security.ResourceAuthorizationService;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +36,7 @@ public class BookingGrpcService extends BookingServiceGrpc.BookingServiceImplBas
     private final ShowMapper showMapper;
     private final ScreenMapper screenMapper;
     private final MovieMapper movieMapper;
+    private final ResourceAuthorizationService authorization;
 
     @Override
     @Transactional
@@ -42,7 +45,7 @@ public class BookingGrpcService extends BookingServiceGrpc.BookingServiceImplBas
         
         try {
             UUID showId = UUID.fromString(request.getShowId());
-            UUID userId = UUID.fromString(request.getUserId());
+            UUID userId = authorization.actor().userId();
             UUID lockId = UUID.fromString(request.getLockId());
 
             Booking booking = bookingService.createBooking(showId, userId, lockId, request.getEmail(), request.getPhone());
@@ -50,6 +53,9 @@ public class BookingGrpcService extends BookingServiceGrpc.BookingServiceImplBas
             BookingResponse response = mapBookingToResponse(booking);
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in CreateBooking request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT
@@ -71,12 +77,16 @@ public class BookingGrpcService extends BookingServiceGrpc.BookingServiceImplBas
         try {
             UUID bookingId = UUID.fromString(request.getBookingId());
             UUID paymentId = UUID.fromString(request.getPaymentId());
+            authorization.requireBookingOwner(bookingId);
 
             Booking booking = bookingService.confirmBooking(bookingId, paymentId);
 
             BookingResponse response = mapBookingToResponse(booking);
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in ConfirmBooking request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT
@@ -97,6 +107,7 @@ public class BookingGrpcService extends BookingServiceGrpc.BookingServiceImplBas
         
         try {
             UUID bookingId = UUID.fromString(request.getBookingId());
+            authorization.requireBookingOwner(bookingId);
 
             Booking booking = bookingService.cancelBooking(bookingId, request.getReason());
 
@@ -109,6 +120,9 @@ public class BookingGrpcService extends BookingServiceGrpc.BookingServiceImplBas
 
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in CancelBooking request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT
@@ -129,11 +143,15 @@ public class BookingGrpcService extends BookingServiceGrpc.BookingServiceImplBas
         
         try {
             UUID bookingId = UUID.fromString(request.getBookingId());
+            authorization.requireBookingOwner(bookingId);
             Booking booking = bookingService.getBooking(bookingId);
 
             BookingResponse response = mapBookingToResponse(booking);
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in GetBooking request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT
@@ -153,7 +171,7 @@ public class BookingGrpcService extends BookingServiceGrpc.BookingServiceImplBas
         log.info("gRPC: Listing bookings for user {}", request.getUserId());
         
         try {
-            UUID userId = UUID.fromString(request.getUserId());
+            UUID userId = authorization.actor().userId();
             List<Booking> bookings = bookingService.listUserBookings(userId);
 
             List<BookingResponse> bookingResponses = bookings.stream()
@@ -167,6 +185,9 @@ public class BookingGrpcService extends BookingServiceGrpc.BookingServiceImplBas
 
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in ListUserBookings request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT

@@ -4,6 +4,7 @@ import com.microservices.gateway.services.jwts.JWTService;
 import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -23,10 +24,15 @@ import java.util.UUID;
 @Component
 public class JWTFilter implements WebFilter {
 
-    public record GatewayPrincipal(UUID userId, String email) implements Principal {
+    public record GatewayPrincipal(UUID userId, String email, String accessToken) implements Principal {
         @Override
         public String getName() {
             return email;
+        }
+
+        @Override
+        public String toString() {
+            return "GatewayPrincipal[userId=" + userId + ", email=" + email + "]";
         }
     }
 
@@ -40,7 +46,7 @@ public class JWTFilter implements WebFilter {
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         String path = exchange.getRequest().getURI().getPath();
 
-        if (isPublicEndpoint(path)) {
+        if (isPublicEndpoint(exchange)) {
             return chain.filter(exchange);
         }
 
@@ -66,7 +72,7 @@ public class JWTFilter implements WebFilter {
 
             Authentication auth =
                     new UsernamePasswordAuthenticationToken(
-                            new GatewayPrincipal(userId, email),
+                            new GatewayPrincipal(userId, email, token),
                             null,
                             roles.stream().map(SimpleGrantedAuthority::new
                             ).toList()
@@ -92,15 +98,17 @@ public class JWTFilter implements WebFilter {
         }
     }
 
-    private boolean isPublicEndpoint(String path) {
+    private boolean isPublicEndpoint(ServerWebExchange exchange) {
+        String path = exchange.getRequest().getURI().getPath();
         return path.equals("/api/v1/users/login") ||
                path.equals("/api/v1/users/register") ||
                path.equals("/api/v1/auth/authenticate") ||
                path.equals("/api/v1/auth/verify-mfa") ||
                path.contains("/api/v1/oauth2") ||
                path.contains("/api/v1/auth/oAuth") ||
-                path.contains("/api/v1/mfa") ||
-                path.contains("/api/v1/movies/");
-    }
+               path.contains("/api/v1/mfa") ||
+               (HttpMethod.GET.equals(exchange.getRequest().getMethod())
+                       && (path.equals("/api/v1/movies") || path.startsWith("/api/v1/movies/")));
 
+    }
 }

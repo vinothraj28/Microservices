@@ -2,6 +2,7 @@ package com.microservices.gateway.services.gRPCServices;
 
 import com.google.protobuf.Timestamp;
 import com.microservices.gateway.DTOS.seat.*;
+import com.microservices.gateway.security.GrpcAuthentication;
 import com.microservices.movie.grpc.*;
 import io.grpc.StatusRuntimeException;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +29,7 @@ public class SeatGRPCService {
     @GrpcClient("movie-service")
     private SeatServiceGrpc.SeatServiceBlockingStub seatServiceStub;
 
-    public LockSeatsResponseDTO lockSeats(LockSeatsRequestDTO request) {
+    public LockSeatsResponseDTO lockSeats(LockSeatsRequestDTO request, String accessToken) {
         log.info("Gateway gRPC: Locking {} seats for user {} on show {}", 
                 request.seatIds().size(), request.userId(), request.showId());
 
@@ -39,7 +40,8 @@ public class SeatGRPCService {
                     .setUserId(request.userId())
                     .build();
 
-            LockSeatsResponse grpcResponse = seatServiceStub.lockSeats(grpcRequest);
+            LockSeatsResponse grpcResponse = GrpcAuthentication.authenticated(
+                    seatServiceStub, accessToken).lockSeats(grpcRequest);
             
             return new LockSeatsResponseDTO(
                     grpcResponse.getSuccess(),
@@ -54,7 +56,7 @@ public class SeatGRPCService {
         }
     }
 
-    public Boolean unlockSeats(UnlockSeatsRequestDTO request) {
+    public Boolean unlockSeats(UnlockSeatsRequestDTO request, String accessToken) {
         log.info("Gateway gRPC: Unlocking seats with lock ID {}", request.lockId());
 
         try {
@@ -62,11 +64,12 @@ public class SeatGRPCService {
                     .setLockId(request.lockId())
                     .build();
 
-            UnlockSeatsResponse grpcResponse = seatServiceStub.unlockSeats(grpcRequest);
+            UnlockSeatsResponse grpcResponse = GrpcAuthentication.authenticated(
+                    seatServiceStub, accessToken).unlockSeats(grpcRequest);
             return grpcResponse.getSuccess();
         } catch (StatusRuntimeException e) {
             log.error("gRPC error unlocking seats: {}", e.getStatus(), e);
-            throw new RuntimeException("Failed to unlock seats: " + e.getStatus().getDescription());
+            throw e;
         }
     }
 

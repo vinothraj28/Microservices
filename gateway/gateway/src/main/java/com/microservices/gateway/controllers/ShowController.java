@@ -1,6 +1,7 @@
 package com.microservices.gateway.controllers;
 
 import com.microservices.gateway.DTOS.show.*;
+import com.microservices.gateway.filters.JWTFilter.GatewayPrincipal;
 import com.microservices.gateway.services.gRPCServices.ShowGRPCService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -13,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -82,12 +84,14 @@ public class ShowController {
     })
     @PostMapping
     public Mono<ResponseEntity<ShowResponseDTO>> createShow(
-            @Valid @RequestBody CreateShowRequestDTO request) {
+            @Valid @RequestBody CreateShowRequestDTO request,
+            Authentication authentication) {
         
         log.info("REST: Received request to create show for movie {} on screen {} at {}", 
                 request.movieId(), request.screenId(), request.showDateTime());
 
-        return Mono.fromCallable(() -> showGRPCService.createShow(request))
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
+        return Mono.fromCallable(() -> showGRPCService.createShow(request, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response))
                 .doOnSuccess(response -> log.info("REST: Show created successfully: {}", 
@@ -123,7 +127,8 @@ public class ShowController {
     @PutMapping("/{showId}")
     public Mono<ResponseEntity<ShowResponseDTO>> updateShow(
             @PathVariable String showId,
-            @Valid @RequestBody UpdateShowRequestDTO request) {
+            @Valid @RequestBody UpdateShowRequestDTO request,
+            Authentication authentication) {
         
         log.info("REST: Received request to update show with ID: {}", showId);
 
@@ -135,7 +140,8 @@ public class ShowController {
                 request.showType()
         );
 
-        return Mono.fromCallable(() -> showGRPCService.updateShow(updatedRequest))
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
+        return Mono.fromCallable(() -> showGRPCService.updateShow(updatedRequest, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(ResponseEntity::ok)
                 .doOnSuccess(response -> log.info("REST: Show updated successfully: {}", showId))

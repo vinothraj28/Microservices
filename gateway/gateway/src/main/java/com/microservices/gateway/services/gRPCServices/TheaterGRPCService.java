@@ -7,6 +7,7 @@ import com.microservices.gateway.DTOS.screen.SeatLayoutResponseDTO;
 import com.microservices.gateway.DTOS.theater.TheaterListResponseDTO;
 import com.microservices.gateway.DTOS.theater.TheaterRequestDTO;
 import com.microservices.gateway.DTOS.theater.TheaterResponseDTO;
+import com.microservices.gateway.security.GrpcAuthentication;
 import com.microservices.movie.grpc.*;
 import lombok.extern.slf4j.Slf4j;
 import net.devh.boot.grpc.client.inject.GrpcClient;
@@ -25,7 +26,7 @@ public class TheaterGRPCService {
     @GrpcClient("theater-service")
     private TheaterServiceGrpc.TheaterServiceBlockingStub theaterServiceBlockingStub;
 
-    public TheaterResponseDTO CreateTheater(TheaterRequestDTO theaterRequestDTO) {
+    public TheaterResponseDTO CreateTheater(TheaterRequestDTO theaterRequestDTO, String accessToken) {
 
         CreateTheaterRequest createTheaterRequest = CreateTheaterRequest.newBuilder()
                 .setName(theaterRequestDTO.name())
@@ -40,7 +41,8 @@ public class TheaterGRPCService {
                 .addAllAmenities(theaterRequestDTO.amenities())
                 .build();
 
-        TheaterResponse theaterResponse = theaterServiceBlockingStub.createTheater(createTheaterRequest);
+        TheaterResponse theaterResponse = GrpcAuthentication.authenticated(
+                theaterServiceBlockingStub, accessToken).createTheater(createTheaterRequest);
         TheaterResponseDTO theaterResponseDTO = new TheaterResponseDTO(
                 theaterResponse.getTheaterId(),
                 theaterResponse.getName(),
@@ -161,7 +163,7 @@ public class TheaterGRPCService {
         return theaterResponseDTO;
     }
 
-    public TheaterResponseDTO updateTheater(String theaterId, TheaterRequestDTO theaterRequestDTO) {
+    public TheaterResponseDTO updateTheater(String theaterId, TheaterRequestDTO theaterRequestDTO, String accessToken) {
 
         UpdateTheaterRequest updateTheaterRequest = UpdateTheaterRequest.newBuilder()
                 .setTheaterId(theaterId)
@@ -177,7 +179,8 @@ public class TheaterGRPCService {
                 .addAllAmenities(theaterRequestDTO.amenities())
                 .build();
 
-        TheaterResponse response = theaterServiceBlockingStub.updateTheater(updateTheaterRequest);
+        TheaterResponse response = GrpcAuthentication.authenticated(
+                theaterServiceBlockingStub, accessToken).updateTheater(updateTheaterRequest);
 
         TheaterResponseDTO theaterResponseDTO = new TheaterResponseDTO(
                 response.getTheaterId(),
@@ -203,17 +206,18 @@ public class TheaterGRPCService {
         return theaterResponseDTO;
     }
 
-    public boolean deleteTheaterById(String theaterId) {
+    public boolean deleteTheaterById(String theaterId, String accessToken) {
         DeleteTheaterRequest deleteTheaterRequest = DeleteTheaterRequest.newBuilder()
                 .setTheaterId(theaterId)
                 .build();
-        DeleteTheaterResponse response = theaterServiceBlockingStub.deleteTheater(deleteTheaterRequest);
+        DeleteTheaterResponse response = GrpcAuthentication.authenticated(
+                theaterServiceBlockingStub, accessToken).deleteTheater(deleteTheaterRequest);
         return response.getSuccess();
     }
 
     // Screen Management Methods
 
-    public ScreenResponseDTO addScreen(AddScreenRequestDTO addScreenRequestDTO) {
+    public ScreenResponseDTO addScreen(AddScreenRequestDTO addScreenRequestDTO, String accessToken) {
         log.info("Adding screen to theater: {}", addScreenRequestDTO.theaterId());
         
         List<SeatLayoutRequest> seatLayoutRequests = addScreenRequestDTO.seatLayout().stream()
@@ -236,7 +240,8 @@ public class TheaterGRPCService {
                 .addAllSeatLayout(seatLayoutRequests)
                 .build();
 
-        ScreenResponse screenResponse = theaterServiceBlockingStub.addScreen(addScreenRequest);
+        ScreenResponse screenResponse = GrpcAuthentication.authenticated(
+                theaterServiceBlockingStub, accessToken).addScreen(addScreenRequest);
         return mapScreenResponseToDTO(screenResponse);
     }
 
@@ -251,7 +256,12 @@ public class TheaterGRPCService {
         return mapScreenResponseToDTO(screenResponse);
     }
 
-    public ScreenResponseDTO updateScreen(String theaterId, String screenId, AddScreenRequestDTO updateScreenRequestDTO) {
+    public ScreenResponseDTO updateScreen(
+            String theaterId,
+            String screenId,
+            AddScreenRequestDTO updateScreenRequestDTO,
+            String accessToken
+    ) {
         log.info("Updating screen: {} for theater: {}", screenId, theaterId);
 
         List<SeatLayoutRequest> seatLayoutRequests = updateScreenRequestDTO.seatLayout().stream()
@@ -275,7 +285,8 @@ public class TheaterGRPCService {
                 .addAllSeatLayout(seatLayoutRequests)
                 .build();
 
-        ScreenResponse screenResponse = theaterServiceBlockingStub.updateScreen(updateScreenRequest);
+        ScreenResponse screenResponse = GrpcAuthentication.authenticated(
+                theaterServiceBlockingStub, accessToken).updateScreen(updateScreenRequest);
         return mapScreenResponseToDTO(screenResponse);
     }
 

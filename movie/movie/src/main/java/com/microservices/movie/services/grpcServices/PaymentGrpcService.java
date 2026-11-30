@@ -2,10 +2,12 @@ package com.microservices.movie.services.grpcServices;
 
 import com.google.protobuf.Timestamp;
 import com.microservices.movie.grpc.*;
+import com.microservices.movie.exceptions.AuthorizationException;
 import com.microservices.movie.models.entities.Payment;
 import com.microservices.movie.models.enums.PaymentMethod;
 import com.microservices.movie.models.enums.PaymentStatus;
 import com.microservices.movie.services.interfaces.PaymentService;
+import com.microservices.movie.security.ResourceAuthorizationService;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +30,7 @@ import java.util.UUID;
 public class PaymentGrpcService extends PaymentServiceGrpc.PaymentServiceImplBase {
 
     private final PaymentService paymentService;
+    private final ResourceAuthorizationService authorization;
 
     @Override
     @Transactional
@@ -37,6 +40,7 @@ public class PaymentGrpcService extends PaymentServiceGrpc.PaymentServiceImplBas
         
         try {
             UUID bookingId = UUID.fromString(request.getBookingId());
+            authorization.requireBookingOwner(bookingId);
             PaymentMethod paymentMethod = PaymentMethod.valueOf(request.getPaymentMethod());
 
             Payment payment = paymentService.initiatePayment(bookingId, paymentMethod);
@@ -44,6 +48,9 @@ public class PaymentGrpcService extends PaymentServiceGrpc.PaymentServiceImplBas
             PaymentResponse response = mapPaymentToResponse(payment);
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid argument in InitiatePayment request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT
@@ -69,11 +76,15 @@ public class PaymentGrpcService extends PaymentServiceGrpc.PaymentServiceImplBas
                 throw new IllegalArgumentException("Payment details are required");
             }
             UUID paymentId = UUID.fromString(request.getPaymentId());
+            authorization.requirePaymentOwner(paymentId);
             Payment payment = paymentService.processPayment(paymentId);
 
             PaymentResponse response = mapPaymentToResponse(payment);
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid argument in ProcessPayment request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT
@@ -95,6 +106,7 @@ public class PaymentGrpcService extends PaymentServiceGrpc.PaymentServiceImplBas
         
         try {
             UUID paymentId = UUID.fromString(request.getPaymentId());
+            authorization.requirePaymentOwner(paymentId);
             PaymentStatus status = paymentService.verifyPayment(paymentId);
 
             PaymentResponse response = PaymentResponse.newBuilder()
@@ -106,6 +118,9 @@ public class PaymentGrpcService extends PaymentServiceGrpc.PaymentServiceImplBas
 
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in VerifyPayment request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT
@@ -127,6 +142,7 @@ public class PaymentGrpcService extends PaymentServiceGrpc.PaymentServiceImplBas
         
         try {
             UUID paymentId = UUID.fromString(request.getPaymentId());
+            authorization.requirePaymentOwner(paymentId);
             
             RefundResponse response = RefundResponse.newBuilder()
                     .setRefundId(UUID.randomUUID().toString())
@@ -140,6 +156,9 @@ public class PaymentGrpcService extends PaymentServiceGrpc.PaymentServiceImplBas
 
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in ProcessRefund request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT
@@ -160,6 +179,7 @@ public class PaymentGrpcService extends PaymentServiceGrpc.PaymentServiceImplBas
         
         try {
             UUID paymentId = UUID.fromString(request.getPaymentId());
+            authorization.requirePaymentOwner(paymentId);
             PaymentStatus status = paymentService.verifyPayment(paymentId);
 
             PaymentResponse response = PaymentResponse.newBuilder()
@@ -170,6 +190,9 @@ public class PaymentGrpcService extends PaymentServiceGrpc.PaymentServiceImplBas
 
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in GetPaymentStatus request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT

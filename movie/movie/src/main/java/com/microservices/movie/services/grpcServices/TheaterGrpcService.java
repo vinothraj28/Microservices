@@ -4,10 +4,12 @@ package com.microservices.movie.services.grpcServices;
 import com.microservices.movie.grpc.*;
 import com.microservices.movie.mappers.ScreenMapper;
 import com.microservices.movie.mappers.TheaterMapper;
+import com.microservices.movie.exceptions.AuthorizationException;
 import com.microservices.movie.models.entities.Screen;
 import com.microservices.movie.models.entities.Seat;
 import com.microservices.movie.models.entities.Theater;
 import com.microservices.movie.services.interfaces.TheaterService;
+import com.microservices.movie.security.ResourceAuthorizationService;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import lombok.extern.slf4j.Slf4j;
@@ -26,11 +28,18 @@ public class TheaterGrpcService extends TheaterServiceGrpc.TheaterServiceImplBas
     private final TheaterService theaterService;
     private final TheaterMapper theaterMapper;
     private final ScreenMapper screenMapper;
+    private final ResourceAuthorizationService authorization;
 
-    public TheaterGrpcService(TheaterService theaterService, TheaterMapper theaterMapper, ScreenMapper screenMapper) {
+    public TheaterGrpcService(
+            TheaterService theaterService,
+            TheaterMapper theaterMapper,
+            ScreenMapper screenMapper,
+            ResourceAuthorizationService authorization
+    ) {
         this.theaterService = theaterService;
         this.theaterMapper = theaterMapper;
         this.screenMapper = screenMapper;
+        this.authorization = authorization;
     }
 
 
@@ -39,10 +48,13 @@ public class TheaterGrpcService extends TheaterServiceGrpc.TheaterServiceImplBas
                               StreamObserver<TheaterResponse> responseStreamObserver) {
         try{
             Theater theater = theaterMapper.toTheater(createTheaterRequest);
+            theater.setOwnerId(authorization.actor().userId());
             Theater savedTheater = theaterService.createTheater(theater);
             TheaterResponse theaterResponse = theaterMapper.toTheaterResponse(savedTheater);
             responseStreamObserver.onNext(theaterResponse);
             responseStreamObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseStreamObserver.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
         }catch (Exception e) {
             log.error("Error creating theater", e);
             responseStreamObserver.onError(
@@ -143,6 +155,7 @@ public class TheaterGrpcService extends TheaterServiceGrpc.TheaterServiceImplBas
 
         try{
             Theater theater = theaterMapper.toTheater(updateTheaterRequest);
+            authorization.requireTheaterOwner(theater.getId());
 
             Theater updatedTheater = theaterService.updateTheater(theater.getId(), theater);
 
@@ -155,6 +168,9 @@ public class TheaterGrpcService extends TheaterServiceGrpc.TheaterServiceImplBas
                             .withDescription("Invalid theater ID")
                             .asRuntimeException()
             );
+        } catch (AuthorizationException e) {
+            responseStreamObserver.onError(
+                    Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
         } catch (Exception e) {
             log.error("Error updating theater", e);
             responseStreamObserver.onError(
@@ -170,6 +186,7 @@ public class TheaterGrpcService extends TheaterServiceGrpc.TheaterServiceImplBas
     public void deleteTheater(DeleteTheaterRequest request, StreamObserver<DeleteTheaterResponse> responseObserver) {
 
         try{
+            authorization.requireTheaterOwner(UUID.fromString(request.getTheaterId()));
             TheaterService.DeleteRequest deleteRequest = theaterService.deleteTheater(UUID.fromString(request.getTheaterId()));
 
             switch (deleteRequest) {
@@ -198,8 +215,10 @@ public class TheaterGrpcService extends TheaterServiceGrpc.TheaterServiceImplBas
                             .withDescription("Invalid theater ID")
                             .asRuntimeException()
             );
-        }
-        catch (Exception e) {
+        } catch (AuthorizationException e) {
+            responseObserver.onError(
+                    Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
+        } catch (Exception e) {
             log.error("Error deleting movie", e);
             responseObserver.onError(
                     Status.INTERNAL
@@ -217,6 +236,7 @@ public class TheaterGrpcService extends TheaterServiceGrpc.TheaterServiceImplBas
 
             log.info("Adding screen to theater with ID: {} and total seats {} and request total {}",
                     request.getTheaterId(), screen.getTotalSeats(), request.getTotalSeats());
+            authorization.requireTheaterOwner(UUID.fromString(request.getTheaterId()));
             Screen addedScreen = theaterService.addScreen(UUID.fromString(request.getTheaterId()), screen);
 
             ScreenResponse screenResponse = screenMapper.toScreenResponse(addedScreen);
@@ -228,6 +248,9 @@ public class TheaterGrpcService extends TheaterServiceGrpc.TheaterServiceImplBas
                             .withDescription("Invalid screen ID")
                             .asRuntimeException()
             );
+        } catch (AuthorizationException e) {
+            responseObserver.onError(
+                    Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
         } catch (Exception e) {
             log.error("Error adding screen", e);
             responseObserver.onError(
@@ -293,6 +316,7 @@ public class TheaterGrpcService extends TheaterServiceGrpc.TheaterServiceImplBas
             try {
 
                 Screen screen = screenMapper.toScreen(request);
+                authorization.requireTheaterOwner(UUID.fromString(request.getTheaterId()));
                 Screen updatedScreen = theaterService.updateScreen(UUID.fromString(request.getTheaterId()), UUID.fromString(request.getScreenId()), screen);
                 ScreenResponse screenResponse = screenMapper.toScreenResponse(updatedScreen);
                 responseObserver.onNext(screenResponse);
@@ -303,6 +327,9 @@ public class TheaterGrpcService extends TheaterServiceGrpc.TheaterServiceImplBas
                                 .withDescription("Invalid theater or screen ID")
                                 .asRuntimeException()
                 );
+            } catch (AuthorizationException e) {
+                responseObserver.onError(
+                        Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
             } catch (Exception e) {
                 log.error("Error updating screen", e);
                 responseObserver.onError(

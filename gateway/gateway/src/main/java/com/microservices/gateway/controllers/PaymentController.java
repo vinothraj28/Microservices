@@ -79,7 +79,8 @@ public class PaymentController {
         log.info("REST: Received request to initiate payment for booking {} with method {}", 
                 authenticatedRequest.bookingId(), authenticatedRequest.paymentMethod());
 
-        return Mono.fromCallable(() -> paymentGRPCService.initiatePayment(authenticatedRequest))
+        return Mono.fromCallable(() -> paymentGRPCService.initiatePayment(
+                authenticatedRequest, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response))
                 .doOnSuccess(response -> log.info("REST: Payment initiated successfully: {}", 
@@ -102,11 +103,13 @@ public class PaymentController {
     })
     @PostMapping("/process")
     public Mono<ResponseEntity<PaymentResponseDTO>> processPayment(
-            @Valid @RequestBody ProcessPaymentRequestDTO request) {
+            @Valid @RequestBody ProcessPaymentRequestDTO request,
+            Authentication authentication) {
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
 
         log.info("REST: Received request to process payment {}", request.paymentId());
 
-        return Mono.fromCallable(() -> paymentGRPCService.processPayment(request))
+        return Mono.fromCallable(() -> paymentGRPCService.processPayment(request, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(ResponseEntity::ok)
                 .doOnSuccess(response -> log.info("REST: Payment processed successfully: {}", request.paymentId()))
@@ -127,11 +130,13 @@ public class PaymentController {
     })
     @PostMapping("/verify")
     public Mono<ResponseEntity<PaymentResponseDTO>> verifyPayment(
-            @Valid @RequestBody VerifyPaymentRequestDTO request) {
+            @Valid @RequestBody VerifyPaymentRequestDTO request,
+            Authentication authentication) {
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
         
         log.info("REST: Received request to verify payment {}", request.paymentId());
 
-        return Mono.fromCallable(() -> paymentGRPCService.verifyPayment(request))
+        return Mono.fromCallable(() -> paymentGRPCService.verifyPayment(request, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(ResponseEntity::ok)
                 .doOnSuccess(response -> log.info("REST: Payment verified successfully: {}", 
@@ -156,11 +161,14 @@ public class PaymentController {
     public Mono<ResponseEntity<RefundResponseDTO>> processRefund(
             @RequestParam String paymentId,
             @RequestParam Double amount,
-            @RequestParam(required = false) String reason) {
+            @RequestParam(required = false) String reason,
+            Authentication authentication) {
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
         
         log.info("REST: Received request to process refund for payment {} with amount {}", paymentId, amount);
 
-        return Mono.fromCallable(() -> paymentGRPCService.processRefund(paymentId, amount, reason))
+        return Mono.fromCallable(() -> paymentGRPCService.processRefund(
+                paymentId, amount, reason, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response))
                 .doOnSuccess(response -> log.info("REST: Refund processed successfully: {}", 
@@ -182,11 +190,13 @@ public class PaymentController {
     })
     @GetMapping("/{paymentId}")
     public Mono<ResponseEntity<PaymentResponseDTO>> getPaymentStatus(
-            @PathVariable String paymentId) {
+            @PathVariable String paymentId,
+            Authentication authentication) {
+        GatewayPrincipal principal = (GatewayPrincipal) authentication.getPrincipal();
         
         log.info("REST: Received request to get payment status {}", paymentId);
 
-        return Mono.fromCallable(() -> paymentGRPCService.getPaymentStatus(paymentId))
+        return Mono.fromCallable(() -> paymentGRPCService.getPaymentStatus(paymentId, principal.accessToken()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(ResponseEntity::ok)
                 .doOnSuccess(response -> log.info("REST: Payment status retrieved successfully: {}", paymentId))

@@ -1,8 +1,10 @@
 package com.microservices.movie.services.grpcServices;
 
 import com.microservices.movie.grpc.*;
+import com.microservices.movie.exceptions.AuthorizationException;
 import com.microservices.movie.models.entities.Ticket;
 import com.microservices.movie.services.interfaces.TicketService;
+import com.microservices.movie.security.ResourceAuthorizationService;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +29,7 @@ import java.util.stream.Collectors;
 public class TicketGrpcService extends TicketServiceGrpc.TicketServiceImplBase {
 
     private final TicketService ticketService;
+    private final ResourceAuthorizationService authorization;
 
     @Override
     @Transactional
@@ -35,6 +38,7 @@ public class TicketGrpcService extends TicketServiceGrpc.TicketServiceImplBase {
         
         try {
             UUID bookingId = UUID.fromString(request.getBookingId());
+            authorization.requireBookingOwner(bookingId);
             List<Ticket> tickets = ticketService.generateTickets(bookingId);
 
             List<TicketResponse> ticketResponses = tickets.stream()
@@ -49,6 +53,9 @@ public class TicketGrpcService extends TicketServiceGrpc.TicketServiceImplBase {
 
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in GenerateTickets request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT
@@ -69,11 +76,15 @@ public class TicketGrpcService extends TicketServiceGrpc.TicketServiceImplBase {
         
         try {
             UUID ticketId = UUID.fromString(request.getTicketId());
+            authorization.requireTicketOwner(ticketId);
             Ticket ticket = ticketService.getTicket(ticketId);
 
             TicketResponse response = mapTicketToResponse(ticket);
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in GetTicket request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT
@@ -122,6 +133,7 @@ public class TicketGrpcService extends TicketServiceGrpc.TicketServiceImplBase {
         
         try {
             UUID bookingId = UUID.fromString(request.getBookingId());
+            authorization.requireBookingOwner(bookingId);
             List<Ticket> tickets = ticketService.listTicketsByBooking(bookingId);
 
             List<TicketResponse> ticketResponses = tickets.stream()
@@ -134,6 +146,9 @@ public class TicketGrpcService extends TicketServiceGrpc.TicketServiceImplBase {
 
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in ListTicketsByBooking request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT
@@ -154,6 +169,7 @@ public class TicketGrpcService extends TicketServiceGrpc.TicketServiceImplBase {
         
         try {
             UUID bookingId = UUID.fromString(request.getBookingId());
+            authorization.requireBookingOwner(bookingId);
             ticketService.cancelTickets(bookingId);
 
             CancelTicketsResponse response = CancelTicketsResponse.newBuilder()
@@ -163,6 +179,9 @@ public class TicketGrpcService extends TicketServiceGrpc.TicketServiceImplBase {
 
             responseObserver.onNext(response);
             responseObserver.onCompleted();
+        } catch (AuthorizationException e) {
+            responseObserver.onError(Status.PERMISSION_DENIED
+                    .withDescription(e.getMessage()).asException());
         } catch (IllegalArgumentException e) {
             log.error("Invalid UUID format in CancelTickets request", e);
             responseObserver.onError(Status.INVALID_ARGUMENT

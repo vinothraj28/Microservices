@@ -5,6 +5,7 @@ import com.microservices.gateway.DTOS.movie.MovieResponseDTO;
 import com.microservices.gateway.DTOS.screen.ScreenResponseDTO;
 import com.microservices.gateway.DTOS.screen.SeatLayoutResponseDTO;
 import com.microservices.gateway.DTOS.show.*;
+import com.microservices.gateway.security.GrpcAuthentication;
 import com.microservices.movie.grpc.*;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -48,7 +49,7 @@ public class ShowGRPCService {
      * @return ShowResponseDTO with created show information
      * @throws RuntimeException if gRPC call fails
      */
-    public ShowResponseDTO createShow(CreateShowRequestDTO request) {
+    public ShowResponseDTO createShow(CreateShowRequestDTO request, String accessToken) {
         log.info("Gateway gRPC: Creating show for movie {} on screen {} on theater {}",
                 request.movieId(), request.screenId(), request.theaterId());
 
@@ -62,7 +63,8 @@ public class ShowGRPCService {
                     .setShowType(request.showType())
                     .build();
 
-            ShowResponse response = showServiceStub.createShow(grpcRequest);
+            ShowResponse response = GrpcAuthentication.authenticated(
+                    showServiceStub, accessToken).createShow(grpcRequest);
             return mapToShowResponseDTO(response);
 
         } catch (StatusRuntimeException e) {
@@ -80,7 +82,7 @@ public class ShowGRPCService {
      * @return ShowResponseDTO with updated show information
      * @throws RuntimeException if gRPC call fails
      */
-    public ShowResponseDTO updateShow(UpdateShowRequestDTO request) {
+    public ShowResponseDTO updateShow(UpdateShowRequestDTO request, String accessToken) {
         log.info("Gateway gRPC: Updating show with ID: {}", request.showId());
 
         try {
@@ -97,7 +99,8 @@ public class ShowGRPCService {
                 grpcRequestBuilder.setShowType(request.showType());
             }
 
-            ShowResponse response = showServiceStub.updateShow(grpcRequestBuilder.build());
+            ShowResponse response = GrpcAuthentication.authenticated(
+                    showServiceStub, accessToken).updateShow(grpcRequestBuilder.build());
             return mapToShowResponseDTO(response);
 
         } catch (StatusRuntimeException e) {
